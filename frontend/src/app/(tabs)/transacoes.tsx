@@ -3,6 +3,7 @@ import { ActivityIndicator, FlatList, ScrollView, StyleSheet, Text, TextInput, T
 import { useFocusEffect } from 'expo-router';
 import { Cores, Fontes } from '@/constants/cores';
 import { formatarCentavos, formatarData, reaisParaCentavos } from '@/lib/formatar';
+import { mesDeData, mesesComDados, rotuloMesCurto, type MesRef } from '@/lib/meses';
 import { CATEGORIAS } from '@/services/categories';
 import { listarContas, type Conta } from '@/services/accounts';
 import {
@@ -17,6 +18,9 @@ const FILTROS = ['Todas', ...CATEGORIAS];
 
 export default function TransacoesScreen() {
   const [categoria, setCategoria] = useState('Todas');
+  // Mês selecionado — null = todos os meses. Antes não havia como ver
+  // outros meses aqui: a lista mostrava só as 50 mais recentes.
+  const [mes, setMes] = useState<MesRef | null>(null);
   const [transacoes, setTransacoes] = useState<Transacao[]>([]);
   const [contas, setContas] = useState<Conta[]>([]);
   const [carregando, setCarregando] = useState(true);
@@ -36,6 +40,14 @@ export default function TransacoesScreen() {
 
   // importação CSV
   const [csv, setCsv] = useState('');
+
+  const mesesDisponiveis = mesesComDados(transacoes.map((t) => t.data));
+  const visiveis = mes
+    ? transacoes.filter((t) => {
+        const d = mesDeData(t.data);
+        return d.ano === mes.ano && d.mes === mes.mes;
+      })
+    : transacoes;
 
   const carregar = useCallback(async () => {
     try {
@@ -114,23 +126,45 @@ export default function TransacoesScreen() {
       <Text style={estilos.titulo}>Transações 💳</Text>
       <Text style={estilos.subtitulo}>histórico completo de movimentações</Text>
 
+      <View style={{ height: 44, marginBottom: 8 }}>
+        <ScrollView horizontal showsHorizontalScrollIndicator={false}>
+          <TouchableOpacity onPress={() => setMes(null)} style={[estilos.chip, mes === null && estilos.chipAtivo]}>
+            <Text style={[estilos.chipTexto, mes === null && { color: '#0A0A0F' }]}>Todos os meses</Text>
+          </TouchableOpacity>
+          {mesesDisponiveis.map(({ mes: m, total }) => (
+            <TouchableOpacity
+              key={`${m.ano}-${m.mes}`}
+              onPress={() => setMes(m)}
+              style={[estilos.chip, mes !== null && mes.ano === m.ano && mes.mes === m.mes && estilos.chipAtivo]}>
+              <Text
+                style={[
+                  estilos.chipTexto,
+                  mes !== null && mes.ano === m.ano && mes.mes === m.mes && { color: '#0A0A0F' },
+                ]}>
+                {rotuloMesCurto(m)} ({total})
+              </Text>
+            </TouchableOpacity>
+          ))}
+        </ScrollView>
+      </View>
+
       <View style={estilos.estatisticas}>
         <View style={estilos.estatistica}>
           <Text style={[estilos.estatisticaValor, { color: Cores.destaque }]}>
-            +{formatarCentavos(transacoes.filter((t) => t.tipo === 'income').reduce((s, t) => s + t.valorCentavos, 0))}
+            +{formatarCentavos(visiveis.filter((t) => t.tipo === 'income').reduce((s, t) => s + t.valorCentavos, 0))}
           </Text>
           <Text style={estilos.estatisticaRotulo}>Entradas</Text>
         </View>
         <View style={estilos.estatistica}>
           <Text style={[estilos.estatisticaValor, { color: Cores.perigo }]}>
-            −{formatarCentavos(transacoes.filter((t) => t.tipo === 'expense').reduce((s, t) => s + t.valorCentavos, 0))}
+            −{formatarCentavos(visiveis.filter((t) => t.tipo === 'expense').reduce((s, t) => s + t.valorCentavos, 0))}
           </Text>
           <Text style={estilos.estatisticaRotulo}>Saídas</Text>
         </View>
         <View style={estilos.estatistica}>
           <Text style={estilos.estatisticaValor}>
             {formatarCentavos(
-              transacoes.reduce((s, t) => s + (t.tipo === 'income' ? t.valorCentavos : -t.valorCentavos), 0),
+              visiveis.reduce((s, t) => s + (t.tipo === 'income' ? t.valorCentavos : -t.valorCentavos), 0),
             )}
           </Text>
           <Text style={estilos.estatisticaRotulo}>Saldo líquido</Text>
@@ -154,9 +188,13 @@ export default function TransacoesScreen() {
         <ActivityIndicator style={{ marginTop: 40 }} size="large" color={Cores.destaque} />
       ) : (
         <FlatList
-          data={transacoes}
+          data={visiveis}
           keyExtractor={(t) => t.id}
-          ListEmptyComponent={<Text style={estilos.vazio}>Nenhuma transação encontrada</Text>}
+          ListEmptyComponent={
+            <Text style={estilos.vazio}>
+              {mes ? 'Nenhuma transação neste mês' : 'Nenhuma transação encontrada'}
+            </Text>
+          }
           ListFooterComponent={
             <View>
               <View style={estilos.form}>

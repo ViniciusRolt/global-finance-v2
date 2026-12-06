@@ -69,6 +69,15 @@ npm run dev:lan          # ou: npm run dev:tunnel (veja abaixo)
 4. Abra o app no Expo Go (escaneie o QR code) ou no navegador
    (`npm run web`).
 5. Crie uma conta na tela de cadastro e pronto — você é o usuário #0.
+   Ou use a conta de demonstração, na tela de login: e-mail
+   `demo@globalfinance.app`, senha `demo1234` (só para teste, com dados
+   fictícios). Para criá-la no banco: `cd backend && npm run seed`
+   (a senha pode ser trocada com `DEMO_PASSWORD` no `.env`).
+
+> Navegação por mês: no Dashboard, toque na pill do mês (ou nas setas
+> ‹ ›) para ver meses anteriores — saldo, gráfico, gastos, transações
+> e insights filtram para o mês escolhido. Meses sem transações
+> mostram o dashboard vazio, sem números inventados.
 
 > No celular, `EXPO_PUBLIC_API_URL` precisa ser o **IP do seu PC na rede
 > Wi-Fi** (ex.: `http://192.168.0.10:3000`), não `localhost`. Se o QR code

@@ -17,9 +17,15 @@ export interface ResumoMes {
   saldoCentavos: number;
 }
 
-export async function listarTransacoes(categoria = 'Todas', contaId?: string): Promise<Transacao[]> {
+export async function listarTransacoes(
+  categoria = 'Todas',
+  contaId?: string,
+  // O backend devolve 50 por padrão; o Dashboard precisa de até 3 meses
+  // de histórico para a navegação por mês funcionar.
+  limite = 200,
+): Promise<Transacao[]> {
   const { data } = await api.get<Transacao[]>('/transactions', {
-    params: { categoria, contaId: contaId || undefined },
+    params: { categoria, contaId: contaId || undefined, limit: limite },
   });
   return data;
 }

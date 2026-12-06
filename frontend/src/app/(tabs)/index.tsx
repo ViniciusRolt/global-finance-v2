@@ -19,13 +19,27 @@ import {
   View,
 } from 'react-native';
 import { Link, useFocusEffect, useRouter } from 'expo-router';
-import Svg, { Circle, G, Path } from 'react-native-svg';
+import Svg, { Circle, Defs, G, LinearGradient, Path, Stop } from 'react-native-svg';
 import api from '@/services/api';
 import { listarMetas, type Meta } from '@/services/goals';
 import { listarTransacoes, type Transacao } from '@/services/transactions';
 import { useAuth } from '@/context/auth-context';
 import { bandeiraMoeda, Cores, corCategoria, Fontes } from '@/constants/cores';
 import { formatarCentavos, formatarData } from '@/lib/formatar';
+import SeletorMes from '@/components/seletor-mes';
+import {
+  diasNoMes,
+  ehMesAtual,
+  ehMesFuturo,
+  fimDoMesRef,
+  inicioDoMesRef,
+  mesAtual,
+  mesesComDados,
+  mesDeData,
+  rotuloMes,
+  rotuloMesCurto,
+  type MesRef,
+} from '@/lib/meses';
 
 interface Dashboard {
   saldoTotalPorMoeda: Record<string, number>;
@@ -94,10 +108,6 @@ function formatarMesAno(data: string | null): string {
   return new Date(data).toLocaleDateString('pt-BR', { month: 'short', year: 'numeric' });
 }
 
-function inicioDoMes(d = new Date()): Date {
-  return new Date(d.getFullYear(), d.getMonth(), 1);
-}
-
 export default function OverviewScreen() {
   const { usuario, sair } = useAuth();
   const router = useRouter();
@@ -108,6 +118,9 @@ export default function OverviewScreen() {
   const [metas, setMetas] = useState<Meta[]>([]);
   const [transacoes, setTransacoes] = useState<Transacao[]>([]);
   const [moeda, setMoeda] = useState('GBP');
+  // Mês selecionado no seletor do cabeçalho — antes era só um texto
+  // "Este mês" que não abria nada. Tudo abaixo deriva deste estado.
+  const [mes, setMes] = useState<MesRef>(() => mesAtual());
   const [carregando, setCarregando] = useState(true);
   const [erro, setErro] = useState('');
   const [larguraGrafico, setLarguraGrafico] = useState(440);
@@ -138,43 +151,55 @@ export default function OverviewScreen() {
     }, [carregar]),
   );
 
-  // ---- Tudo abaixo é derivado das transações carregadas, na moeda escolhida.
+  // ---- Tudo abaixo é derivado das transações carregadas, na moeda
+  // escolhida E no mês selecionado. O saldo do mês é reconstruído do
+  // saldo atual: saldo no fim do mês = saldo atual − fluxos depois do
+  // fim do mês; saldo no início = saldo no fim − fluxo do mês.
   const derivado = useMemo(() => {
     const totais = dados?.saldoTotalPorMoeda ?? {};
-    const saldo = totais[moeda] ?? 0;
-    const inicioMes = inicioDoMes();
-    const hoje = new Date();
-    const ha7 = new Date(hoje.getTime() - 7 * 86400000);
-    const ha14 = new Date(hoje.getTime() - 14 * 86400000);
+    const saldoAtual = totais[moeda] ?? 0;
+    const inicioMes = inicioDoMesRef(mes);
+    const fimMes = fimDoMesRef(mes);
+    const futuro = ehMesFuturo(mes);
 
     const naMoeda = transacoes.filter((t) => (t.account?.moeda ?? moeda) === moeda);
-    const doMes = naMoeda.filter((t) => new Date(t.data) >= inicioMes);
+    const doMes = futuro
+      ? []
+      : naMoeda.filter((t) => {
+          const d = new Date(t.data);
+          return d >= inicioMes && d <= fimMes;
+        });
     const receitaMes = doMes.filter((t) => t.tipo === 'income').reduce((s, t) => s + t.valorCentavos, 0);
     const despesaMes = doMes.filter((t) => t.tipo === 'expense').reduce((s, t) => s + t.valorCentavos, 0);
     const fluxoMes = receitaMes - despesaMes;
-    const saldoInicioMes = saldo - fluxoMes;
+
+    // Fluxos depois do fim do mês selecionado (na moeda escolhida).
+    const fluxoAposMes = futuro
+      ? 0
+      : naMoeda
+          .filter((t) => new Date(t.data) > fimMes)
+          .reduce((s, t) => s + (t.tipo === 'income' ? t.valorCentavos : -t.valorCentavos), 0);
+    const saldoFimMes = saldoAtual - fluxoAposMes;
+    const saldoInicioMes = saldoFimMes - fluxoMes;
     const variacaoPct = saldoInicioMes > 0 ? (fluxoMes / saldoInicioMes) * 100 : null;
 
-    // Saldo diário dos últimos 14 dias: volta do saldo atual subtraindo
-    // o fluxo líquido de cada dia (só transações na moeda escolhida).
-    const fluxoPorDia = new Map<string, number>();
-    for (const t of naMoeda) {
-      const d = new Date(t.data);
-      if (d < ha14) continue;
-      const chave = `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`;
-      fluxoPorDia.set(chave, (fluxoPorDia.get(chave) ?? 0) + (t.tipo === 'income' ? t.valorCentavos : -t.valorCentavos));
+    // Gráfico: saldo diário dentro do mês selecionado, do dia 1 até o
+    // último dia com dados (hoje, no mês atual). Sem transação no mês,
+    // não há pontos — o cartão mostra estado vazio, não uma linha reta.
+    const ultimoDia = futuro ? 0 : ehMesAtual(mes) ? new Date().getDate() : diasNoMes(mes);
+    const fluxoPorDia = new Map<number, number>();
+    for (const t of doMes) {
+      const dia = new Date(t.data).getDate();
+      fluxoPorDia.set(dia, (fluxoPorDia.get(dia) ?? 0) + (t.tipo === 'income' ? t.valorCentavos : -t.valorCentavos));
     }
-    // Fluxo líquido de cada dia, do mais antigo ao mais recente; o saldo
-    // de um dia é o saldo atual menos o fluxo dos dias depois dele.
-    const fluxos: number[] = [];
-    for (let i = 13; i >= 0; i--) {
-      const d = new Date(hoje.getTime() - i * 86400000);
-      const chave = `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`;
-      fluxos.push(fluxoPorDia.get(chave) ?? 0);
+    const pontos: number[] = [];
+    let acumulado = saldoInicioMes;
+    for (let dia = 1; dia <= ultimoDia; dia++) {
+      acumulado += fluxoPorDia.get(dia) ?? 0;
+      pontos.push(acumulado);
     }
-    const pontos = fluxos.map((_, i) => saldo - fluxos.slice(i + 1).reduce((s, v) => s + v, 0));
 
-    // Gastos deste mês por categoria, só despesas na moeda escolhida.
+    // Gastos do mês por categoria, só despesas na moeda escolhida.
     const porCategoria = new Map<string, number>();
     for (const t of doMes) {
       if (t.tipo !== 'expense') continue;
@@ -188,15 +213,45 @@ export default function OverviewScreen() {
     const resto = categorias.slice(5).reduce((s, c) => s + c.totalCentavos, 0);
     if (resto > 0) top5.push({ categoria: 'Outros', totalCentavos: resto });
 
+    // Insights: últimos 7 dias do mês selecionado vs. 7 anteriores.
+    const ha7 = new Date(fimMes.getTime() - 7 * 86400000);
+    const ha14 = new Date(fimMes.getTime() - 14 * 86400000);
     const gasto7 = naMoeda
-      .filter((t) => t.tipo === 'expense' && new Date(t.data) >= ha7)
+      .filter((t) => t.tipo === 'expense' && new Date(t.data) > ha7 && new Date(t.data) <= fimMes)
       .reduce((s, t) => s + t.valorCentavos, 0);
     const gastoPrev7 = naMoeda
-      .filter((t) => t.tipo === 'expense' && new Date(t.data) >= ha14 && new Date(t.data) < ha7)
+      .filter((t) => t.tipo === 'expense' && new Date(t.data) > ha14 && new Date(t.data) <= ha7)
       .reduce((s, t) => s + t.valorCentavos, 0);
 
-    return { saldo, receitaMes, despesaMes, fluxoMes, variacaoPct, pontos, categorias: top5, totalGasto, gasto7, gastoPrev7 };
-  }, [dados, transacoes, moeda]);
+    // Transações recentes DO MÊS selecionado (todas as moedas), as 5
+    // mais recentes — antes vinham sempre as 5 mais recentes de todos
+    // os meses, então trocar de mês não mudava nada aqui.
+    const recentesDoMes = [...transacoes]
+      .filter((t) => {
+        if (futuro) return false;
+        const d = mesDeData(t.data);
+        return d.ano === mes.ano && d.mes === mes.mes;
+      })
+      .sort((a, b) => new Date(b.data).getTime() - new Date(a.data).getTime())
+      .slice(0, 5);
+
+    return {
+      saldo: saldoFimMes,
+      saldoAtual,
+      receitaMes,
+      despesaMes,
+      fluxoMes,
+      variacaoPct,
+      pontos,
+      ultimoDia,
+      categorias: top5,
+      totalGasto,
+      gasto7,
+      gastoPrev7,
+      recentesDoMes,
+      futuro,
+    };
+  }, [dados, transacoes, moeda, mes]);
 
   // ---- Insights de IA: calculados dos mesmos dados, sem número inventado.
   const insights = useMemo(() => {
@@ -206,22 +261,22 @@ export default function OverviewScreen() {
       lista.push({
         titulo: 'Bom trabalho',
         cor: Cores.destaque,
-        texto: `Suas despesas deste mês (${formatarCentavos(despesaMes, moeda)}) estão abaixo da sua receita (${formatarCentavos(receitaMes, moeda)}).`,
-        tempo: 'Este mês',
+        texto: `Suas despesas em ${rotuloMes(mes)} (${formatarCentavos(despesaMes, moeda)}) estão abaixo da sua receita (${formatarCentavos(receitaMes, moeda)}).`,
+        tempo: rotuloMesCurto(mes),
       });
     } else if (receitaMes > 0) {
       lista.push({
         titulo: 'Atenção',
         cor: Cores.amarelo,
-        texto: `Suas despesas deste mês superaram sua receita em ${formatarCentavos(despesaMes - receitaMes, moeda)}.`,
-        tempo: 'Este mês',
+        texto: `Suas despesas em ${rotuloMes(mes)} superaram sua receita em ${formatarCentavos(despesaMes - receitaMes, moeda)}.`,
+        tempo: rotuloMesCurto(mes),
       });
     } else {
       lista.push({
         titulo: 'Comece por aqui',
         cor: Cores.destaque,
         texto: 'Registre sua primeira receita do mês para acompanhar o saldo por moeda.',
-        tempo: 'Este mês',
+        tempo: rotuloMesCurto(mes),
       });
     }
     if (gasto7 > 0 || gastoPrev7 > 0) {
@@ -234,7 +289,7 @@ export default function OverviewScreen() {
             diff !== null
               ? `Seus gastos subiram ${Math.round(diff)}% nos últimos 7 dias em relação aos 7 dias anteriores.`
               : 'Seus gastos nos últimos 7 dias foram maiores que nos 7 dias anteriores.',
-          tempo: 'Últimos 7 dias',
+          tempo: `Últimos 7 dias · ${rotuloMesCurto(mes)}`,
         });
       } else {
         lista.push({
@@ -244,7 +299,7 @@ export default function OverviewScreen() {
             diff !== null
               ? `Seus gastos nos últimos 7 dias ficaram ${Math.round(-diff)}% abaixo dos 7 dias anteriores.`
               : 'Sem gastos nos últimos 7 dias.',
-          tempo: 'Últimos 7 dias',
+          tempo: `Últimos 7 dias · ${rotuloMesCurto(mes)}`,
         });
       }
     }
@@ -258,11 +313,17 @@ export default function OverviewScreen() {
         texto: meta
           ? `Reduzir os gastos com ${maior.categoria} em ${formatarCentavos(economia, moeda)} por mês pode te ajudar a atingir sua meta ${meta.nome} mais cedo.`
           : `Reduzir os gastos com ${maior.categoria} em ${formatarCentavos(economia, moeda)} por mês pode virar uma reserva.`,
-        tempo: 'Este mês',
+        tempo: rotuloMesCurto(mes),
       });
     }
     return lista.slice(0, 3);
-  }, [derivado, metas, moeda]);
+  }, [derivado, metas, moeda, mes]);
+
+  // Meses que têm transação, para o seletor do cabeçalho.
+  const mesesDisponiveis = useMemo(
+    () => mesesComDados(transacoes.map((t) => t.data)),
+    [transacoes],
+  );
 
   if (carregando) {
     return (
@@ -275,19 +336,33 @@ export default function OverviewScreen() {
   const totais = dados?.saldoTotalPorMoeda ?? {};
   const moedas = Object.keys(totais);
   const contas = dados?.contas ?? [];
-  const recentes = dados?.transacoesRecentes ?? [];
+  // Recentes do mês selecionado (derivadas da lista completa), não as
+  // 5 mais recentes de todos os meses que o backend devolve.
+  const recentes = derivado.recentesDoMes.length ? derivado.recentesDoMes : dados?.transacoesRecentes ?? [];
   const metasTopo = metas.slice(0, 2);
 
-  // ---- Gráfico de evolução (linha menta, 14 pontos) e donut de gastos.
-  const alturaGrafico = 110;
-  const minP = Math.min(...derivado.pontos);
-  const maxP = Math.max(...derivado.pontos);
+  // ---- Gráfico de evolução do mês (saldo diário) e donut de gastos.
+  // O gráfico fica centralizado no cartão: a área do gráfico tem largura
+  // máxima e margens iguais dos dois lados, com os rótulos de início e
+  // fim do mês centralizados embaixo.
+  const alturaGrafico = 130;
+  const minP = derivado.pontos.length ? Math.min(...derivado.pontos) : 0;
+  const maxP = derivado.pontos.length ? Math.max(...derivado.pontos) : 1;
   const faixa = maxP - minP || 1;
   const xy = derivado.pontos.map((v, i) => ({
-    x: (i / Math.max(derivado.pontos.length - 1, 1)) * (larguraGrafico - 8) + 4,
-    y: alturaGrafico - 12 - ((v - minP) / faixa) * (alturaGrafico - 28),
+    x: 12 + (i / Math.max(derivado.pontos.length - 1, 1)) * (larguraGrafico - 24),
+    y: alturaGrafico - 16 - ((v - minP) / faixa) * (alturaGrafico - 36),
   }));
   const caminho = xy.map((p, i) => `${i === 0 ? 'M' : 'L'}${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(' ');
+  const caminhoArea =
+    xy.length > 1
+      ? `${caminho} L${xy[xy.length - 1].x.toFixed(1)},${alturaGrafico - 8} L${xy[0].x.toFixed(1)},${alturaGrafico - 8} Z`
+      : '';
+  const nomeMesCurto = new Date(mes.ano, mes.mes, 1)
+    .toLocaleDateString('pt-BR', { month: 'short' })
+    .replace('.', '');
+  const rotuloInicioGrafico = derivado.pontos.length ? `1 ${nomeMesCurto}` : '';
+  const rotuloFimGrafico = derivado.pontos.length ? `${derivado.ultimoDia} ${nomeMesCurto}` : '';
 
   const RAIO_DONUT = 54;
   const CIRC = 2 * Math.PI * RAIO_DONUT;
@@ -300,17 +375,20 @@ export default function OverviewScreen() {
   });
 
   const variacao = derivado.variacaoPct;
-  const variacaoTexto =
-    derivado.fluxoMes === 0
-      ? 'Sem movimentação neste mês'
-      : `${derivado.fluxoMes >= 0 ? '↑' : '↓'} ${formatarCentavos(Math.abs(derivado.fluxoMes), moeda)}${variacao !== null ? ` (${variacao >= 0 ? '+' : ''}${variacao.toFixed(1).replace('.', ',')}%)` : ''} desde o início do mês`;
+  const variacaoTexto = derivado.futuro
+    ? 'Mês futuro — sem dados ainda'
+    : derivado.fluxoMes === 0
+      ? `Sem movimentação em ${rotuloMes(mes)}`
+      : `${derivado.fluxoMes >= 0 ? '↑' : '↓'} ${formatarCentavos(Math.abs(derivado.fluxoMes), moeda)}${variacao !== null ? ` (${variacao >= 0 ? '+' : ''}${variacao.toFixed(1).replace('.', ',')}%)` : ''} desde o início de ${rotuloMes(mes)}`;
 
   return (
     <ScrollView
       style={estilos.container}
       contentContainerStyle={{ padding: 20, maxWidth: 1120, alignSelf: 'center', width: '100%' }}
       refreshControl={<RefreshControl refreshing={false} onRefresh={carregar} tintColor={Cores.destaque} />}>
-      {/* Cabeçalho: saudação + botão escuro + avatar + pill "Este mês" */}
+      {/* Cabeçalho: saudação + botão escuro + avatar + seletor de mês.
+          O seletor troca o mês do Dashboard inteiro (saldo, gráfico,
+          gastos, recentes e insights). */}
       <View style={estilos.cabecalho}>
         <View style={{ flex: 1 }}>
           <Text style={estilos.saudacao}>{saudacao(usuario?.nome)}</Text>
@@ -326,9 +404,7 @@ export default function OverviewScreen() {
             </TouchableOpacity>
           </View>
           <View style={estilos.cabecalhoPill}>
-            <View style={estilos.pillMes}>
-              <Text style={estilos.pillMesTexto}>📅 Este mês ▾</Text>
-            </View>
+            <SeletorMes mes={mes} onChange={setMes} mesesDisponiveis={mesesDisponiveis} />
             <TouchableOpacity onPress={sair}>
               <Text style={estilos.sair}>Sair</Text>
             </TouchableOpacity>
@@ -338,27 +414,74 @@ export default function OverviewScreen() {
 
       {erro ? <Text style={estilos.erro}>{erro}</Text> : null}
 
-      {/* Linha 1: saldo / metas / insights */}
+      {/* Linha 1: patrimônio / metas / insights */}
       <View style={[estilos.linhaCards, !largo && estilos.coluna]}>
         <View style={[estilos.card, { flex: largo ? 2.2 : 1 }]}>
-          <Text style={estilos.cardTitulo}>Saldo em {moeda}</Text>
-          <Text style={estilos.saldo}>{formatarCentavos(derivado.saldo, moeda)}</Text>
-          <Text style={[estilos.variacao, derivado.fluxoMes < 0 && { color: Cores.perigo }]}>
-            {variacaoTexto}
-          </Text>
-          <View
-            style={estilos.grafico}
-            onLayout={(e) => setLarguraGrafico(Math.max(e.nativeEvent.layout.width, 200))}>
-            {[0.25, 0.5, 0.75].map((f) => (
-              <View key={f} style={[estilos.grade, { top: alturaGrafico * f }]} />
-            ))}
-            <Svg width={larguraGrafico} height={alturaGrafico}>
-              <Path d={caminho} stroke={Cores.destaque} strokeWidth={2} fill="none" />
-              {xy.map((p, i) => (
-                <Circle key={i} cx={p.x} cy={p.y} r={2.5} fill={Cores.destaque} />
-              ))}
-            </Svg>
-            <Text style={estilos.graficoLegenda}>Últimos 14 dias · {moeda}</Text>
+          <View style={estilos.patrimonioTopo}>
+            <View style={{ flex: 1 }}>
+              <Text style={estilos.cardTitulo}>Patrimônio líquido total</Text>
+              <Text style={estilos.saldo}>{formatarCentavos(derivado.saldo, moeda)}</Text>
+              <Text style={estilos.patrimonioSubtitulo}>
+                Saldo em {moeda} · {rotuloMes(mes)}
+              </Text>
+            </View>
+            <View
+              style={[
+                estilos.variacaoChip,
+                derivado.fluxoMes < 0
+                  ? { backgroundColor: `${Cores.perigo}22` }
+                  : { backgroundColor: `${Cores.destaque}22` },
+              ]}>
+              <Text style={[estilos.variacao, derivado.fluxoMes < 0 && { color: Cores.perigo }]}>
+                {variacaoTexto}
+              </Text>
+            </View>
+          </View>
+          {/* Gráfico centralizado no cartão: área com largura máxima e
+              margens iguais, rótulos de início/fim do mês embaixo. */}
+          <View style={estilos.graficoArea}>
+            <View
+              style={estilos.grafico}
+              onLayout={(e) => setLarguraGrafico(Math.max(Math.min(e.nativeEvent.layout.width, 560), 200))}>
+              {derivado.pontos.length > 1 ? (
+                <>
+                  {[0.25, 0.5, 0.75].map((f) => (
+                    <View key={f} style={[estilos.grade, { top: alturaGrafico * f }]} />
+                  ))}
+                  <Svg width={larguraGrafico} height={alturaGrafico}>
+                    <Defs>
+                      <LinearGradient id="areaPatrimonio" x1="0" y1="0" x2="0" y2="1">
+                        <Stop offset="0" stopColor={Cores.destaque} stopOpacity={0.25} />
+                        <Stop offset="1" stopColor={Cores.destaque} stopOpacity={0} />
+                      </LinearGradient>
+                    </Defs>
+                    <Path d={caminhoArea} fill="url(#areaPatrimonio)" />
+                    <Path d={caminho} stroke={Cores.destaque} strokeWidth={2} fill="none" />
+                    <Circle cx={xy[0].x} cy={xy[0].y} r={3.5} fill={Cores.destaque} />
+                    <Circle
+                      cx={xy[xy.length - 1].x}
+                      cy={xy[xy.length - 1].y}
+                      r={4}
+                      fill={Cores.destaque}
+                      stroke={Cores.card}
+                      strokeWidth={2}
+                    />
+                  </Svg>
+                  <View style={estilos.graficoEixo}>
+                    <Text style={estilos.graficoEixoTexto}>{rotuloInicioGrafico}</Text>
+                    <Text style={estilos.graficoLegenda}>Evolução em {rotuloMes(mes)} · {moeda}</Text>
+                    <Text style={estilos.graficoEixoTexto}>{rotuloFimGrafico}</Text>
+                  </View>
+                </>
+              ) : (
+                <View style={estilos.graficoVazio}>
+                  <Text style={estilos.vazio}>
+                    Sem movimentação em {rotuloMes(mes)} em {moeda}
+                  </Text>
+                  <Text style={estilos.graficoLegenda}>Nada para desenhar neste mês — sem números inventados.</Text>
+                </View>
+              )}
+            </View>
           </View>
           <View style={estilos.chips}>
             {moedas.map((m) => (
@@ -468,9 +591,7 @@ export default function OverviewScreen() {
         <View style={[estilos.card, { flex: largo ? 1.5 : 1 }]}>
           <View style={estilos.cardCabecalho}>
             <Text style={estilos.cardTituloForte}>Análise de gastos</Text>
-            <View style={estilos.pillMes}>
-              <Text style={estilos.pillMesTexto}>Este mês ▾</Text>
-            </View>
+            <SeletorMes mes={mes} onChange={setMes} mesesDisponiveis={mesesDisponiveis} />
           </View>
           {derivado.totalGasto > 0 ? (
             <View style={estilos.gastosCorpo}>
@@ -510,7 +631,7 @@ export default function OverviewScreen() {
               </View>
             </View>
           ) : (
-            <Text style={estilos.vazio}>Sem gastos neste mês em {moeda}</Text>
+            <Text style={estilos.vazio}>Sem gastos em {rotuloMes(mes)} em {moeda}</Text>
           )}
           <Link href="/transacoes" style={estilos.linkMentaCentro}>
             Ver relatório completo
@@ -548,7 +669,7 @@ export default function OverviewScreen() {
               </View>
             ))
           ) : (
-            <Text style={estilos.vazio}>Nenhuma transação ainda</Text>
+            <Text style={estilos.vazio}>Nenhuma transação em {rotuloMes(mes)}</Text>
           )}
           <Link href="/transacoes" style={estilos.linkMentaCentro}>
             Ver todas as transações
@@ -572,8 +693,6 @@ const estilos = StyleSheet.create({
   botaoVincularTexto: { color: Cores.texto, fontSize: 13, fontFamily: Fontes.media },
   avatarTopo: { width: 40, height: 40, borderRadius: 20, backgroundColor: Cores.avatar, alignItems: 'center', justifyContent: 'center' },
   avatarTopoLetra: { color: Cores.texto, fontSize: 16, fontFamily: Fontes.semibold },
-  pillMes: { backgroundColor: Cores.cardAlt, borderRadius: 8, paddingHorizontal: 10, paddingVertical: 7 },
-  pillMesTexto: { color: Cores.textoSuave, fontSize: 11, fontFamily: Fontes.regular },
   sair: { color: Cores.perigo, fontSize: 13, fontFamily: Fontes.regular },
   erro: { color: Cores.perigo, marginBottom: 12, fontFamily: Fontes.regular },
   linhaCards: { flexDirection: 'row', gap: 16, marginBottom: 16, alignItems: 'stretch' },
@@ -584,10 +703,19 @@ const estilos = StyleSheet.create({
   cardTituloForte: { color: Cores.texto, fontSize: 14, fontFamily: Fontes.semibold },
   verTudo: { color: Cores.destaque, fontSize: 12, fontFamily: Fontes.media },
   saldo: { color: Cores.texto, fontSize: 42, fontFamily: Fontes.bold, marginTop: 6 },
-  variacao: { color: Cores.destaque, fontSize: 12, fontFamily: Fontes.media, marginTop: 6 },
-  grafico: { marginTop: 12, position: 'relative' },
+  patrimonioTopo: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', gap: 12 },
+  patrimonioSubtitulo: { color: Cores.textoSecundario, fontSize: 12, fontFamily: Fontes.regular, marginTop: 4, textTransform: 'capitalize' },
+  variacaoChip: { borderRadius: 8, paddingHorizontal: 10, paddingVertical: 7, maxWidth: 220 },
+  variacao: { color: Cores.destaque, fontSize: 12, fontFamily: Fontes.media, textAlign: 'center', lineHeight: 16 },
+  // O gráfico é centralizado: a área ocupa a largura do cartão e o
+  // conteúdo tem largura máxima com margens iguais dos dois lados.
+  graficoArea: { alignItems: 'center', marginTop: 16 },
+  grafico: { position: 'relative', width: '100%', maxWidth: 560, alignItems: 'center' },
   grade: { position: 'absolute', left: 0, right: 0, height: 1, backgroundColor: Cores.borda },
-  graficoLegenda: { color: Cores.textoSecundario, fontSize: 11, fontFamily: Fontes.regular, marginTop: 6 },
+  graficoEixo: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', width: '100%', marginTop: 8 },
+  graficoEixoTexto: { color: Cores.textoSecundario, fontSize: 11, fontFamily: Fontes.regular },
+  graficoLegenda: { color: Cores.textoSecundario, fontSize: 11, fontFamily: Fontes.regular, textAlign: 'center' },
+  graficoVazio: { minHeight: 130, alignItems: 'center', justifyContent: 'center', gap: 6, width: '100%' },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 16 },
   chip: { backgroundColor: Cores.chip, borderRadius: 8, paddingHorizontal: 10, paddingVertical: 8, minWidth: 84 },
   chipAtivo: { borderWidth: 1, borderColor: Cores.destaque },
