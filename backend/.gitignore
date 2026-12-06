@@ -1,0 +1,16 @@
+# dependências e build
+node_modules/
+dist/
+coverage/
+
+# ambiente — nunca commitar .env com segredo
+.env
+.env.local
+.env.*.local
+
+# Prisma
+# (o client gerado fica em node_modules/.prisma; não commitar)
+
+# sistema
+.DS_Store
+*.log

@@ -1,0 +1,113 @@
+// Global Finance — schema Prisma
+// Regra da casa: dinheiro SEMPRE em centavos (Int), nunca Float.
+// - saldoCentavos / valorCentavos: centavos da moeda da conta (ex.: 1050 = R$ 10,50)
+// - taxaBasisPoints: taxa de câmbio × 10.000 (ex.: 1 BRL = 0,1423 GBP -> 1423)
+// A conversão Float -> Int está na migration 20261206_money_cents.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id           String   @id @default(cuid())
+  email        String   @unique
+  senha        String
+  nome         String
+  criadoEm     DateTime @default(now())
+  atualizadoEm DateTime @updatedAt
+
+  contas     Account[]
+  transacoes Transaction[]
+  regras     CategoryRule[]
+  metas      Goal[]
+
+  @@map("users")
+}
+
+model Account {
+  id            String   @id @default(cuid())
+  userId        String
+  banco         String
+  moeda         String // ISO 4217: BRL, GBP, USD, EUR...
+  saldoCentavos Int      @default(0)
+  criadoEm      DateTime @default(now())
+  atualizadoEm  DateTime @updatedAt
+
+  usuario    User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  transacoes Transaction[]
+
+  @@index([userId])
+  @@map("accounts")
+}
+
+model ExchangeRate {
+  id              String   @id @default(cuid())
+  data            DateTime @default(now())
+  moedaBase       String
+  moedaAlvo       String
+  taxaBasisPoints Int // taxa × 10.000
+  criadoEm        DateTime @default(now())
+
+  @@index([data])
+  @@index([moedaBase, moedaAlvo])
+  @@map("exchange_rates")
+}
+
+model Transaction {
+  id            String   @id @default(cuid())
+  contaId       String
+  userId        String
+  valorCentavos Int
+  categoria     String
+  descricao     String?
+  data          DateTime @default(now())
+  tipo          String // 'income' | 'expense'
+  criadoEm      DateTime @default(now())
+  atualizadoEm  DateTime @updatedAt
+
+  usuario User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  account Account @relation(fields: [contaId], references: [id], onDelete: Cascade)
+
+  @@index([contaId])
+  @@index([userId])
+  @@index([data])
+  @@map("transactions")
+}
+
+// Regra de categorização criada pelo usuário: quando a descrição da
+// transação contiver `palavraChave` (normalizada, minúscula), a categoria
+// passa a ser `categoria`. Correções do usuário sempre vencem o mapa padrão.
+model CategoryRule {
+  id           String   @id @default(cuid())
+  userId       String
+  palavraChave String
+  categoria    String
+  criadoEm     DateTime @default(now())
+
+  usuario User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, palavraChave])
+  @@index([userId])
+  @@map("category_rules")
+}
+
+model Goal {
+  id            String    @id @default(cuid())
+  userId        String
+  nome          String
+  alvoCentavos  Int
+  atualCentavos Int       @default(0)
+  prazo         DateTime?
+  criadoEm      DateTime  @default(now())
+  atualizadoEm  DateTime  @updatedAt
+
+  usuario User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("goals")
+}

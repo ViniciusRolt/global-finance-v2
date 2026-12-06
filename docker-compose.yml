@@ -1,0 +1,47 @@
+# Global Finance — ambiente local
+# Sobe só o Postgres por padrão. O backend roda com `npm run start:dev`
+# dentro de backend/ (mais fácil de depurar do que dentro do container).
+#
+#   docker compose up -d          # só o banco
+#   docker compose --profile api up --build   # banco + API no container
+#
+# O banco fica em localhost:5432, usuário postgres, senha postgres,
+# database global_finance — os mesmos valores do backend/.env.example.
+# NUNCA use esses valores em produção.
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: global_finance
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  api:
+    profiles: ["api"]
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    environment:
+      DATABASE_URL: postgresql://postgres:postgres@postgres:5432/global_finance?schema=public
+      JWT_SECRET: dev-apenas-troque-este-segredo
+      JWT_EXPIRATION: "7d"
+      PORT: "3000"
+    ports:
+      - "3000:3000"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    command: sh -c "npx prisma migrate deploy && npm run start:dev"
+
+volumes:
+  postgres_data:

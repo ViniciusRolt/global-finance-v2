@@ -1,1 +1,136 @@
-# global-finance-v2
+# Global Finance
+
+Um app de finanças pessoais para brasileiros — no Brasil primeiro, e para
+quem vive fora depois (o Reino Unido é o primeiro destino no radar).
+
+A ideia é simples: ver todas as suas contas num lugar só, em moedas
+diferentes, sem precisar somar real com libra na cabeça. Você conecta
+(como? ainda não — leia a seção "o que falta"), importa o extrato, o app
+categoriza, e você acompanha para onde o dinheiro está indo — e para onde
+você quer que ele vá.
+
+## O que já funciona
+
+- **Cadastro e login** com JWT e senha com hash (bcrypt). Rotas de
+  transações e contas exigem token e só enxergam os dados do usuário
+  logado.
+- **Contas** em várias moedas (BRL, GBP, USD, EUR). O saldo de cada conta
+  é guardado em **centavos** (inteiro), nunca em `float` — dinheiro em
+  ponto flutuante arredonda errado, e arredondar dinheiro errado é o tipo
+  de bug que ninguém perdoa.
+- **Transações** com criação manual, listagem por categoria e resumo do
+  mês. A categoria pode ser corrigida na tela, e a correção vira uma
+  **regra**: da próxima vez que aparecer um "IFOOD" ou "UBER", o app já
+  categoriza sozinho.
+- **Importação de extrato (CSV)**: você cola o extrato no formato
+  `data;descricao;valor` e o backend importa, ignora duplicatas (mesma
+  conta + data + valor + descrição) e categoriza automaticamente.
+- **Conversor de moedas** usando a API pública do Frankfurter, com a
+  última taxa salva no banco para quando estiver sem internet. Taxas são
+  guardadas em *basis points* (inteiro), pelo mesmo motivo dos centavos.
+- **Metas**: nome, valor alvo em centavos, quanto já foi guardado e prazo.
+  Simples de propósito — é o mínimo que o produto precisa para a
+  validação.
+- **Dashboard** com saldo por moeda (sem somar BRL com GBP — isso seria
+  mentir), transações recentes e gastos por categoria no mês.
+
+## Como rodar localmente (5 passos)
+
+Pré-requisitos: Node 22+, npm e Docker (só para o Postgres).
+
+```bash
+# 1. Banco de dados
+docker compose up -d
+
+# 2. Backend
+cd backend
+cp .env.example .env
+npm install
+npx prisma generate
+npx prisma migrate dev
+npm run start:dev        # API em http://localhost:3000
+
+# 3. Frontend (num segundo terminal)
+cd frontend
+cp .env.example .env
+npm install
+npm run dev:lan          # ou: npm run dev:tunnel (veja abaixo)
+```
+
+4. Abra o app no Expo Go (escaneie o QR code) ou no navegador
+   (`npm run web`).
+5. Crie uma conta na tela de cadastro e pronto — você é o usuário #0.
+
+> No celular, `EXPO_PUBLIC_API_URL` precisa ser o **IP do seu PC na rede
+> Wi-Fi** (ex.: `http://192.168.0.10:3000`), não `localhost`. Se o QR code
+> não conectar, leia `frontend/TROUBLESHOOTING.md` — é o guia do bloqueio
+> que travou o teste no iPhone em setembro de 2026.
+
+## Estrutura do repositório
+
+```
+global-finance-v2/
+├── backend/            # NestJS + Prisma + PostgreSQL
+│   ├── prisma/         # schema + migrations (dinheiro em centavos)
+│   └── src/
+│       ├── auth/       # JWT + bcrypt
+│       ├── users/      # perfil, contas, dashboard
+│       ├── transactions/ # CRUD, resumo, importação CSV
+│       ├── categories/ # regras de categorização
+│       ├── goals/      # metas
+│       ├── exchange/   # Frankfurter + cache de taxas
+│       ├── open-finance/ # adapter stub (ainda não implementado)
+│       └── common/     # money.ts, categorias.ts
+├── frontend/           # Expo (SDK 57) + React Native + Expo Router
+│   └── src/app/(tabs)/ # Overview, Contas, Transações, Conversor, Metas
+├── docker-compose.yml  # Postgres local (API opcional via profile)
+└── README.md
+```
+
+## O que ainda falta
+
+- **Conexão bancária de verdade (Open Finance / Pluggy / Belvo).** Hoje
+  só existe importação manual de CSV. Existe um *adapter stub* em
+  `backend/src/open-finance/` marcando onde essa integração vai entrar —
+  ele não faz nada ainda, de propósito.
+- **Agente de IA** para responder perguntas sobre as finanças ("quanto
+  gastei com delivery este mês?"). O motor de categorias já existe; o
+  agente é o próximo passo.
+- **Testes automatizados.** Não há testes ainda — nem de unidade, nem
+  end-to-end. Isso precisa existir antes de qualquer beta com usuários
+  reais.
+- **Deploy / hospedagem.** Nada publicado. O backend roda local, o banco
+  é local, o frontend é Expo Go. Antes de subir para produção: segredo
+  JWT de verdade, CORS fechado (`FRONTEND_URL`), e nada de credencial
+  em `.env` commitado.
+- **Teste num iPhone físico.** O guia de troubleshooting existe, mas
+  ninguém testou o app num aparelho real ainda — só no navegador e no
+  emulador.
+
+## Bloqueios conhecidos
+
+- **QR code do Expo no iPhone (set/2026):** o app não conectava no
+  iPhone, aparentemente por problema de rede. Guia de solução em
+  `frontend/TROUBLESHOOTING.md` (`npm run dev:lan` / `npm run dev:tunnel`).
+- **Geração do Prisma Client:** o README original marcava isso como
+  pendente. Hoje `npx prisma generate` faz parte do fluxo de setup e o
+  `schema.prisma` já gera o client sem erro — mas rode o comando depois
+  de qualquer mudança no schema.
+- **Hospedagem indefinida:** beta fechado previsto para 2026, lançamento
+  comercial em 2027. Nada decidido ainda.
+
+## Como contribuir
+
+1. Clone o repositório e siga os 5 passos acima.
+2. Crie uma branch com o nome do que você vai fazer
+   (`git checkout -b feat/categorias`).
+3. Rode `npm run build` no backend e `npm run typecheck` no frontend
+   antes de abrir o PR — os dois precisam passar.
+4. Não commite `.env`, `node_modules` nem `dist/` (o `.gitignore` já
+   cobre isso, mas confira com `git status`).
+5. Dinheiro sempre em centavos. Se você se pegar escrevendo `Float`
+   num campo de valor, pare e reveja.
+
+## Licença
+
+Projeto pessoal, ainda sem licença definida.

@@ -1,0 +1,23 @@
+# dependências e build
+node_modules/
+dist/
+coverage/
+**/dist/
+
+# ambiente — nunca commitar .env com segredo
+.env
+.env.local
+.env.*.local
+!.env.example
+
+# Expo / React Native
+.expo/
+web-build/
+*.tsbuildinfo
+
+# Prisma
+# (o client gerado fica em node_modules/.prisma; não commitar)
+
+# sistema
+.DS_Store
+*.log
