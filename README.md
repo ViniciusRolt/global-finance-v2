@@ -9,6 +9,22 @@ diferentes, sem precisar somar real com libra na cabeça. Você conecta
 categoriza, e você acompanha para onde o dinheiro está indo — e para onde
 você quer que ele vá.
 
+## Prévia
+
+Depois que o workflow de GitHub Pages rodar, a prévia fica em
+https://viniciusrolt.github.io/global-finance-v2/ — é só abrir o link e
+mandar para quem quiser ver como o app está ficando. Cada push na branch
+`main` publica uma prévia nova automaticamente.
+
+É o export web do frontend (o visual e as telas do app). Por enquanto o
+login e os dados dependem da API (backend), que ainda não está publicada —
+então a prévia mostra as telas e a tela de login, mas entrar com a conta
+de demonstração só funciona com a API rodando localmente.
+
+Para ativar a prévia (só uma vez, pelo dono do repositório): no GitHub,
+em Settings → Pages → Build and deployment → Source: GitHub Actions.
+O workflow sozinho não ativa o Pages — sem esse passo, o link dá 404.
+
 ## O que já funciona
 
 - **Cadastro e login** com JWT e senha com hash (bcrypt). Rotas de
