@@ -1,0 +1,75 @@
+# Global Finance — Render Blueprint (TESTE ONLY, plano gratuito)
+#
+# Como usar (no navegador, nada é feito por aqui):
+#   1. Render Dashboard > New > Blueprint
+#   2. Conecte o repositório ViniciusRolt/global-finance-v2
+#   3. Confirme os 3 recursos abaixo (banco + API + site) no plano Free
+#   4. Depois do primeiro deploy, confira as URLs reais no Dashboard:
+#      a API vira https://global-finance-api.onrender.com e o site
+#      https://global-finance-web.onrender.com — se o Render der outro
+#      nome/URL, ajuste EXPO_PUBLIC_API_URL (site) e FRONTEND_URL (API)
+#      no Dashboard e faça redeploy. O Render não permite montar
+#      "https://" + host de outro serviço dentro do Blueprint, por isso
+#      as URLs estão escritas por extenso aqui.
+#
+# Limitações do plano Free (só para testar):
+# - O banco Postgres gratuito expira após 90 dias e a API "dorme" sem
+#   uso (primeira requisição pode demorar ~1 minuto para acordar).
+# - Nada aqui é produção: sem domínio próprio, sem backup do banco.
+# - As 21 imagens PNG do frontend (ícone, splash, favicon) ainda não
+#   estão no GitHub (o push inicial só enviou texto). Testamos o
+#   `expo export --platform web` sem elas e ele passa mesmo assim —
+#   o site sobe, só fica sem ícone/favicon até as imagens serem enviadas.
+
+databases:
+  - name: global-finance-db
+    databaseName: global_finance
+    user: global_finance
+    plan: free
+
+services:
+  # API NestJS + Prisma (runtime Node, não Docker: o startCommand roda
+  # as migrations antes de subir a API)
+  - type: web
+    name: global-finance-api
+    runtime: node
+    rootDir: backend
+    plan: free
+    buildCommand: npm ci && npx prisma generate && npm run build
+    startCommand: npx prisma migrate deploy && npm run start:prod
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: NODE_VERSION
+        value: 22
+      - key: DATABASE_URL
+        fromDatabase:
+          name: global-finance-db
+          property: connectionString
+      - key: JWT_SECRET
+        generateValue: true
+      - key: JWT_EXPIRATION
+        value: 7d
+      # Origem exata do site, para o CORS. Ajuste se a URL do site for outra.
+      - key: FRONTEND_URL
+        value: https://global-finance-web.onrender.com
+
+  # Frontend Expo (web estático). O rewrite /* -> /index.html é
+  # necessário porque o expo-router usa rotas no cliente.
+  - type: web
+    name: global-finance-web
+    runtime: static
+    rootDir: frontend
+    plan: free
+    buildCommand: npm ci && npx expo export --platform web
+    staticPublishPath: dist
+    routes:
+      - type: rewrite
+        source: /*
+        destination: /index.html
+    envVars:
+      - key: NODE_VERSION
+        value: 22
+      # URL da API. Ajuste se a URL da API for outra.
+      - key: EXPO_PUBLIC_API_URL
+        value: https://global-finance-api.onrender.com

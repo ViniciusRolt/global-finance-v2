@@ -99,10 +99,16 @@ global-finance-v2/
 - **Testes automatizados.** Não há testes ainda — nem de unidade, nem
   end-to-end. Isso precisa existir antes de qualquer beta com usuários
   reais.
-- **Deploy / hospedagem.** Nada publicado. O backend roda local, o banco
-  é local, o frontend é Expo Go. Antes de subir para produção: segredo
-  JWT de verdade, CORS fechado (`FRONTEND_URL`), e nada de credencial
-  em `.env` commitado.
+- **Deploy / hospedagem.** Nada em produção — só um deploy de teste no
+  Render, descrito em `render.yaml` na raiz: Postgres gratuito + API
+  NestJS + site estático do Expo (web). Para subir: Render Dashboard >
+  New > Blueprint, conecte este repositório e confirme os 3 recursos no
+  plano Free; depois confira as URLs reais e ajuste `FRONTEND_URL` na
+  API e `EXPO_PUBLIC_API_URL` no site se forem diferentes das previstas
+  no arquivo. Antes de qualquer uso real: segredo JWT de verdade (o
+  Blueprint já gera um), CORS fechado (`FRONTEND_URL`), e nada de
+  credencial em `.env` commitado. O plano Free dorme sem uso e o banco
+  gratuito expira após 90 dias — é só para testar.
 - **Teste num iPhone físico.** O guia de troubleshooting existe, mas
   ninguém testou o app num aparelho real ainda — só no navegador e no
   emulador.
