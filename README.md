@@ -34,6 +34,15 @@ você quer que ele vá.
 - **Dashboard** com saldo por moeda (sem somar BRL com GBP — isso seria
   mentir), transações recentes e gastos por categoria no mês.
 
+## Design
+
+O visual segue o Figma "Projeto global finance": tema escuro, fonte Inter,
+fundo `#0F1217`, cartões `#1A1C21`, destaque menta `#21D499` e texto
+secundário `#80808C`. Os tokens estão em `frontend/src/constants/cores.ts`.
+Em telas largas na web o app mostra a sidebar do Figma à esquerda; no
+celular, a navegação é a barra inferior. As telas Investimentos e
+Relatórios do Figma não existem no MVP — o app tem Conversor no lugar.
+
 ## Como rodar localmente (5 passos)
 
 Pré-requisitos: Node 22+, npm e Docker (só para o Postgres).

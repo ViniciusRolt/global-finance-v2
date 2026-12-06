@@ -30,7 +30,9 @@ export default function LoginScreen() {
 
   return (
     <KeyboardAvoidingView style={estilos.container} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-      <Text style={estilos.titulo}>Global Finance</Text>
+      <Text style={estilos.titulo}>
+        <Text style={{ color: Cores.destaque }}>▲ </Text>Global Finance
+      </Text>
       <Text style={estilos.subtitulo}>Suas financas, consolidadas</Text>
 
       <TextInput
@@ -72,7 +74,7 @@ export default function LoginScreen() {
 
 const estilos = StyleSheet.create({
   container: { flex: 1, padding: 24, justifyContent: 'center', backgroundColor: Cores.fundo },
-  titulo: { fontSize: 30, fontWeight: 'bold', color: Cores.destaque, textAlign: 'center', marginBottom: 6 },
+  titulo: { fontSize: 30, fontFamily: 'Inter_700Bold', color: Cores.texto, textAlign: 'center', marginBottom: 6 },
   subtitulo: { fontSize: 14, color: Cores.textoSecundario, textAlign: 'center', marginBottom: 36 },
   input: {
     borderWidth: 1,
@@ -86,7 +88,7 @@ const estilos = StyleSheet.create({
   },
   botao: { backgroundColor: Cores.destaque, padding: 15, borderRadius: 10, marginTop: 10, alignItems: 'center' },
   botaoDesativado: { opacity: 0.6 },
-  botaoTexto: { color: '#000', fontWeight: 'bold', fontSize: 16 },
+  botaoTexto: { color: '#0A0A0F', fontFamily: 'Inter_700Bold', fontSize: 16 },
   erro: { color: Cores.perigo, textAlign: 'center', marginBottom: 6 },
   link: { color: Cores.destaque, textAlign: 'center', marginTop: 22, fontSize: 14 },
 });

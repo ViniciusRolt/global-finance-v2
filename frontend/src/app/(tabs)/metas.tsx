@@ -1,7 +1,7 @@
 import { useCallback, useState } from 'react';
 import { ActivityIndicator, FlatList, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { useFocusEffect } from 'expo-router';
-import { Cores } from '@/constants/cores';
+import { Cores, Fontes } from '@/constants/cores';
 import { formatarCentavos, reaisParaCentavos } from '@/lib/formatar';
 import { aportar, criarMeta, listarMetas, removerMeta, type Meta } from '@/services/goals';
 
@@ -70,9 +70,30 @@ export default function MetasScreen() {
     );
   }
 
+  const ativas = metas.filter((m) => (m.progresso ?? 0) < 100);
+  const concluidas = metas.filter((m) => (m.progresso ?? 0) >= 100);
+  const totalReservado = metas.reduce((s, m) => s + m.atualCentavos, 0);
+
   return (
     <View style={estilos.container}>
-      <Text style={estilos.titulo}>Metas</Text>
+      <Text style={estilos.titulo}>Suas metas</Text>
+      <Text style={estilos.subtitulo}>acompanhe seu progresso financeiro</Text>
+
+      <View style={estilos.estatisticas}>
+        <View style={estilos.estatistica}>
+          <Text style={estilos.estatisticaValor}>{ativas.length}</Text>
+          <Text style={estilos.estatisticaRotulo}>Metas ativas</Text>
+        </View>
+        <View style={estilos.estatistica}>
+          <Text style={[estilos.estatisticaValor, { color: Cores.destaque }]}>{concluidas.length}</Text>
+          <Text style={estilos.estatisticaRotulo}>Metas concluídas</Text>
+        </View>
+        <View style={estilos.estatistica}>
+          <Text style={estilos.estatisticaValor}>{formatarCentavos(totalReservado)}</Text>
+          <Text style={estilos.estatisticaRotulo}>Total reservado</Text>
+        </View>
+      </View>
+
       {erro ? <Text style={estilos.erro}>{erro}</Text> : null}
       {ok ? <Text style={estilos.ok}>{ok}</Text> : null}
       <FlatList
@@ -90,10 +111,48 @@ export default function MetasScreen() {
             </TouchableOpacity>
           </View>
         }
-        renderItem={({ item }) => (
-          <View style={estilos.card}>
-            <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-              <Text style={estilos.nome}>{item.nome}</Text>
+        renderItem={({ item, index }) => (
+          <View style={estilos.meta}>
+            <View style={estilos.metaTopo}>
+              <View style={[estilos.metaIcone, { backgroundColor: ['#334059', '#264D40', '#581313', '#6F5317'][index % 4] }]} />
+              <View style={{ flex: 1 }}>
+                <Text style={estilos.nome}>{item.nome}</Text>
+                <Text style={estilos.legenda}>
+                  {item.prazo ? `até ${new Date(item.prazo).toLocaleDateString('pt-BR')}` : 'sem prazo'}
+                </Text>
+              </View>
+              <View style={{ alignItems: 'flex-end' }}>
+                <Text style={estilos.metaAtual}>{formatarCentavos(item.atualCentavos)}</Text>
+                <Text style={estilos.legenda}>de {formatarCentavos(item.alvoCentavos)}</Text>
+              </View>
+            </View>
+            <View style={estilos.barraFundo}>
+              <View style={[estilos.barra, { width: `${item.progresso ?? 0}%` }]} />
+            </View>
+            <Text style={estilos.percentual}>{item.progresso ?? 0}%</Text>
+            <Text style={estilos.legenda}>
+              faltam {formatarCentavos(item.faltamCentavos ?? 0)}
+            </Text>
+            <View style={estilos.metaAcoes}>
+              {aporteId === item.id ? (
+                <View style={{ flex: 1 }}>
+                  <TextInput
+                    style={estilos.input}
+                    placeholder="Valor do aporte (ex.: 100,00)"
+                    placeholderTextColor={Cores.textoSecundario}
+                    value={aporteValor}
+                    onChangeText={setAporteValor}
+                    keyboardType="decimal-pad"
+                  />
+                  <TouchableOpacity style={estilos.botao} onPress={() => fazerAporte(item.id)}>
+                    <Text style={estilos.botaoTexto}>Confirmar aporte</Text>
+                  </TouchableOpacity>
+                </View>
+              ) : (
+                <TouchableOpacity style={[estilos.botao, { flex: 1 }]} onPress={() => setAporteId(item.id)}>
+                  <Text style={estilos.botaoTexto}>Aportar</Text>
+                </TouchableOpacity>
+              )}
               <TouchableOpacity
                 onPress={async () => {
                   await removerMeta(item.id);
@@ -102,33 +161,6 @@ export default function MetasScreen() {
                 <Text style={estilos.remover}>Excluir</Text>
               </TouchableOpacity>
             </View>
-            <Text style={estilos.saldo}>{formatarCentavos(item.atualCentavos)} de {formatarCentavos(item.alvoCentavos)}</Text>
-            <View style={estilos.barraFundo}>
-              <View style={[estilos.barra, { width: `${item.progresso ?? 0}%` }]} />
-            </View>
-            <Text style={estilos.legenda}>
-              {item.progresso ?? 0}% · faltam {formatarCentavos(item.faltamCentavos ?? 0)}
-              {item.prazo ? ` · até ${new Date(item.prazo).toLocaleDateString('pt-BR')}` : ''}
-            </Text>
-            {aporteId === item.id ? (
-              <View style={{ marginTop: 12 }}>
-                <TextInput
-                  style={estilos.input}
-                  placeholder="Valor do aporte (ex.: 100,00)"
-                  placeholderTextColor={Cores.textoSecundario}
-                  value={aporteValor}
-                  onChangeText={setAporteValor}
-                  keyboardType="decimal-pad"
-                />
-                <TouchableOpacity style={estilos.botao} onPress={() => fazerAporte(item.id)}>
-                  <Text style={estilos.botaoTexto}>Confirmar aporte</Text>
-                </TouchableOpacity>
-              </View>
-            ) : (
-              <TouchableOpacity style={[estilos.botao, { marginTop: 12 }]} onPress={() => setAporteId(item.id)}>
-                <Text style={estilos.botaoTexto}>Aportar</Text>
-              </TouchableOpacity>
-            )}
           </View>
         )}
       />
@@ -139,20 +171,29 @@ export default function MetasScreen() {
 const estilos = StyleSheet.create({
   container: { flex: 1, backgroundColor: Cores.fundo, padding: 20 },
   centro: { flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: Cores.fundo },
-  titulo: { color: Cores.texto, fontSize: 22, fontWeight: 'bold', marginTop: 24, marginBottom: 16 },
-  erro: { color: Cores.perigo, marginBottom: 12 },
-  ok: { color: Cores.destaque, marginBottom: 12 },
-  vazio: { color: Cores.textoSecundario, textAlign: 'center', paddingVertical: 24 },
-  card: { backgroundColor: Cores.card, borderRadius: 14, padding: 18, marginBottom: 12, borderWidth: 1, borderColor: Cores.borda },
-  nome: { color: Cores.texto, fontSize: 16, fontWeight: 'bold' },
-  remover: { color: Cores.perigo, fontSize: 13 },
-  saldo: { color: Cores.texto, fontSize: 20, fontWeight: 'bold', marginTop: 8 },
-  barraFundo: { height: 8, backgroundColor: Cores.fundo, borderRadius: 4, marginTop: 10, overflow: 'hidden' },
-  barra: { height: 8, backgroundColor: Cores.destaque, borderRadius: 4 },
-  legenda: { color: Cores.textoSecundario, fontSize: 12, marginTop: 8 },
-  form: { marginTop: 16, backgroundColor: Cores.card, borderRadius: 14, padding: 16, borderWidth: 1, borderColor: Cores.borda },
-  secao: { color: Cores.texto, fontSize: 16, fontWeight: 'bold', marginBottom: 12 },
-  input: { borderWidth: 1, borderColor: Cores.borda, backgroundColor: Cores.fundo, color: Cores.texto, padding: 12, marginBottom: 12, borderRadius: 10, fontSize: 15 },
-  botao: { backgroundColor: Cores.destaque, padding: 14, borderRadius: 10, alignItems: 'center' },
-  botaoTexto: { color: '#000', fontWeight: 'bold', fontSize: 15 },
+  titulo: { color: Cores.texto, fontSize: 24, fontFamily: Fontes.bold, marginTop: 24, marginBottom: 4 },
+  subtitulo: { color: Cores.textoSuave, fontSize: 13, fontFamily: Fontes.regular, marginBottom: 16 },
+  estatisticas: { flexDirection: 'row', gap: 8, marginBottom: 16 },
+  estatistica: { flex: 1, backgroundColor: Cores.cardAlt, borderRadius: 8, padding: 14, alignItems: 'center' },
+  estatisticaValor: { color: Cores.texto, fontSize: 18, fontFamily: Fontes.semibold },
+  estatisticaRotulo: { color: Cores.textoSecundario, fontSize: 12, fontFamily: Fontes.regular, marginTop: 4, textAlign: 'center' },
+  erro: { color: Cores.perigo, marginBottom: 12, fontFamily: Fontes.regular },
+  ok: { color: Cores.destaque, marginBottom: 12, fontFamily: Fontes.regular },
+  vazio: { color: Cores.textoSecundario, textAlign: 'center', paddingVertical: 24, fontFamily: Fontes.regular },
+  meta: { backgroundColor: Cores.card, borderRadius: 14, padding: 18, marginBottom: 12 },
+  metaTopo: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  metaIcone: { width: 52, height: 52, borderRadius: 8 },
+  metaAtual: { color: Cores.texto, fontSize: 15, fontFamily: Fontes.semibold },
+  nome: { color: Cores.texto, fontSize: 15, fontFamily: Fontes.semibold },
+  remover: { color: Cores.perigo, fontSize: 13, fontFamily: Fontes.regular, alignSelf: 'center' },
+  barraFundo: { height: 4, backgroundColor: Cores.bordaClara, borderRadius: 2, marginTop: 14, overflow: 'hidden' },
+  barra: { height: 4, backgroundColor: Cores.destaque, borderRadius: 2 },
+  percentual: { color: Cores.destaque, fontSize: 12, fontFamily: Fontes.semibold, marginTop: 6 },
+  legenda: { color: Cores.textoSecundario, fontSize: 12, marginTop: 4, fontFamily: Fontes.regular },
+  metaAcoes: { flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: 14 },
+  form: { marginTop: 16, backgroundColor: Cores.card, borderRadius: 14, padding: 16 },
+  secao: { color: Cores.texto, fontSize: 16, fontFamily: Fontes.bold, marginBottom: 12 },
+  input: { borderWidth: 1, borderColor: Cores.borda, backgroundColor: Cores.fundo, color: Cores.texto, padding: 12, marginBottom: 12, borderRadius: 10, fontSize: 15, fontFamily: Fontes.regular },
+  botao: { backgroundColor: Cores.destaque, padding: 14, borderRadius: 8, alignItems: 'center' },
+  botaoTexto: { color: '#0A0A0F', fontFamily: Fontes.bold, fontSize: 15 },
 });

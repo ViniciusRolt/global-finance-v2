@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { ActivityIndicator, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
-import { Cores } from '@/constants/cores';
+import { Cores, Fontes } from '@/constants/cores';
 import { formatarCentavos, reaisParaCentavos } from '@/lib/formatar';
 import { buscarTaxa, converter } from '@/services/exchange';
 
@@ -52,7 +52,7 @@ export default function ConversorScreen() {
       <View style={estilos.chips}>
         {MOEDAS.map((m) => (
           <TouchableOpacity key={m} onPress={() => setDe(m)} style={[estilos.chip, de === m && estilos.chipAtivo]}>
-            <Text style={[estilos.chipTexto, de === m && { color: '#000' }]}>{m}</Text>
+            <Text style={[estilos.chipTexto, de === m && { color: '#0A0A0F' }]}>{m}</Text>
           </TouchableOpacity>
         ))}
       </View>
@@ -61,7 +61,7 @@ export default function ConversorScreen() {
       <View style={estilos.chips}>
         {MOEDAS.map((m) => (
           <TouchableOpacity key={m} onPress={() => setPara(m)} style={[estilos.chip, para === m && estilos.chipAtivo]}>
-            <Text style={[estilos.chipTexto, para === m && { color: '#000' }]}>{m}</Text>
+            <Text style={[estilos.chipTexto, para === m && { color: '#0A0A0F' }]}>{m}</Text>
           </TouchableOpacity>
         ))}
       </View>
@@ -92,17 +92,17 @@ export default function ConversorScreen() {
 
 const estilos = StyleSheet.create({
   container: { flex: 1, backgroundColor: Cores.fundo },
-  titulo: { color: Cores.texto, fontSize: 22, fontWeight: 'bold', marginTop: 24, marginBottom: 8 },
-  legenda: { color: Cores.textoSecundario, fontSize: 13, marginTop: 2, marginBottom: 12 },
-  secao: { color: Cores.texto, fontSize: 15, fontWeight: 'bold', marginBottom: 8, marginTop: 8 },
-  input: { borderWidth: 1, borderColor: Cores.borda, backgroundColor: Cores.card, color: Cores.texto, padding: 14, marginBottom: 8, borderRadius: 10, fontSize: 16 },
+  titulo: { color: Cores.texto, fontSize: 24, fontFamily: Fontes.bold, marginTop: 24, marginBottom: 8 },
+  legenda: { color: Cores.textoSuave, fontSize: 13, marginTop: 2, marginBottom: 12, fontFamily: Fontes.regular },
+  secao: { color: Cores.texto, fontSize: 15, fontFamily: Fontes.bold, marginBottom: 8, marginTop: 8 },
+  input: { borderWidth: 1, borderColor: Cores.borda, backgroundColor: Cores.card, color: Cores.texto, padding: 14, marginBottom: 8, borderRadius: 10, fontSize: 16, fontFamily: Fontes.regular },
   chips: { flexDirection: 'row', marginBottom: 8 },
-  chip: { paddingHorizontal: 14, paddingVertical: 8, borderRadius: 20, backgroundColor: Cores.card, borderWidth: 1, borderColor: Cores.borda, marginRight: 8 },
+  chip: { paddingHorizontal: 14, paddingVertical: 8, borderRadius: 8, backgroundColor: Cores.chip, borderWidth: 1, borderColor: Cores.borda, marginRight: 8 },
   chipAtivo: { backgroundColor: Cores.destaque, borderColor: Cores.destaque },
-  chipTexto: { color: Cores.texto, fontSize: 13 },
-  erro: { color: Cores.perigo, marginVertical: 8 },
-  botao: { backgroundColor: Cores.destaque, padding: 15, borderRadius: 10, alignItems: 'center', marginTop: 12 },
-  botaoTexto: { color: '#000', fontWeight: 'bold', fontSize: 16 },
-  card: { backgroundColor: Cores.card, borderRadius: 14, padding: 20, borderWidth: 1, borderColor: Cores.borda, marginTop: 24 },
-  resultado: { color: Cores.texto, fontSize: 32, fontWeight: 'bold', marginTop: 6 },
+  chipTexto: { color: Cores.texto, fontSize: 13, fontFamily: Fontes.regular },
+  erro: { color: Cores.perigo, marginVertical: 8, fontFamily: Fontes.regular },
+  botao: { backgroundColor: Cores.destaque, padding: 15, borderRadius: 8, alignItems: 'center', marginTop: 12 },
+  botaoTexto: { color: '#0A0A0F', fontFamily: Fontes.bold, fontSize: 16 },
+  card: { backgroundColor: Cores.card, borderRadius: 14, padding: 20, marginTop: 24 },
+  resultado: { color: Cores.texto, fontSize: 32, fontFamily: Fontes.bold, marginTop: 6 },
 });

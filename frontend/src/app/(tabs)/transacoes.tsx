@@ -1,7 +1,7 @@
 import { useCallback, useState } from 'react';
 import { ActivityIndicator, FlatList, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { useFocusEffect } from 'expo-router';
-import { Cores } from '@/constants/cores';
+import { Cores, Fontes } from '@/constants/cores';
 import { formatarCentavos, formatarData, reaisParaCentavos } from '@/lib/formatar';
 import { CATEGORIAS } from '@/services/categories';
 import { listarContas, type Conta } from '@/services/accounts';
@@ -111,13 +111,37 @@ export default function TransacoesScreen() {
 
   return (
     <View style={estilos.container}>
-      <Text style={estilos.titulo}>Transações</Text>
+      <Text style={estilos.titulo}>Transações 💳</Text>
+      <Text style={estilos.subtitulo}>histórico completo de movimentações</Text>
+
+      <View style={estilos.estatisticas}>
+        <View style={estilos.estatistica}>
+          <Text style={[estilos.estatisticaValor, { color: Cores.destaque }]}>
+            +{formatarCentavos(transacoes.filter((t) => t.tipo === 'income').reduce((s, t) => s + t.valorCentavos, 0))}
+          </Text>
+          <Text style={estilos.estatisticaRotulo}>Entradas</Text>
+        </View>
+        <View style={estilos.estatistica}>
+          <Text style={[estilos.estatisticaValor, { color: Cores.perigo }]}>
+            −{formatarCentavos(transacoes.filter((t) => t.tipo === 'expense').reduce((s, t) => s + t.valorCentavos, 0))}
+          </Text>
+          <Text style={estilos.estatisticaRotulo}>Saídas</Text>
+        </View>
+        <View style={estilos.estatistica}>
+          <Text style={estilos.estatisticaValor}>
+            {formatarCentavos(
+              transacoes.reduce((s, t) => s + (t.tipo === 'income' ? t.valorCentavos : -t.valorCentavos), 0),
+            )}
+          </Text>
+          <Text style={estilos.estatisticaRotulo}>Saldo líquido</Text>
+        </View>
+      </View>
 
       <View style={{ height: 44 }}>
         <ScrollView horizontal showsHorizontalScrollIndicator={false}>
           {FILTROS.map((c) => (
             <TouchableOpacity key={c} onPress={() => setCategoria(c)} style={[estilos.chip, categoria === c && estilos.chipAtivo]}>
-              <Text style={[estilos.chipTexto, categoria === c && { color: '#000' }]}>{c}</Text>
+              <Text style={[estilos.chipTexto, categoria === c && { color: '#0A0A0F' }]}>{c}</Text>
             </TouchableOpacity>
           ))}
         </ScrollView>
@@ -140,7 +164,7 @@ export default function TransacoesScreen() {
                 <View style={estilos.chips}>
                   {contas.map((c) => (
                     <TouchableOpacity key={c.id} onPress={() => setContaId(c.id)} style={[estilos.chip, contaId === c.id && estilos.chipAtivo]}>
-                      <Text style={[estilos.chipTexto, contaId === c.id && { color: '#000' }]}>
+                      <Text style={[estilos.chipTexto, contaId === c.id && { color: '#0A0A0F' }]}>
                         {c.banco} · {c.moeda}
                       </Text>
                     </TouchableOpacity>
@@ -150,16 +174,16 @@ export default function TransacoesScreen() {
                 <TextInput style={estilos.input} placeholder="Valor (ex.: 45,90)" placeholderTextColor={Cores.textoSecundario} value={valor} onChangeText={setValor} keyboardType="decimal-pad" />
                 <View style={estilos.chips}>
                   <TouchableOpacity onPress={() => setTipo('expense')} style={[estilos.chip, tipo === 'expense' && estilos.chipAtivo]}>
-                    <Text style={[estilos.chipTexto, tipo === 'expense' && { color: '#000' }]}>Despesa</Text>
+                    <Text style={[estilos.chipTexto, tipo === 'expense' && { color: '#0A0A0F' }]}>Despesa</Text>
                   </TouchableOpacity>
                   <TouchableOpacity onPress={() => setTipo('income')} style={[estilos.chip, tipo === 'income' && estilos.chipAtivo]}>
-                    <Text style={[estilos.chipTexto, tipo === 'income' && { color: '#000' }]}>Receita</Text>
+                    <Text style={[estilos.chipTexto, tipo === 'income' && { color: '#0A0A0F' }]}>Receita</Text>
                   </TouchableOpacity>
                 </View>
                 <View style={estilos.chips}>
                   {CATEGORIAS.map((c) => (
                     <TouchableOpacity key={c} onPress={() => setCategoriaNova(c)} style={[estilos.chip, categoriaNova === c && estilos.chipAtivo]}>
-                      <Text style={[estilos.chipTexto, categoriaNova === c && { color: '#000' }]}>{c}</Text>
+                      <Text style={[estilos.chipTexto, categoriaNova === c && { color: '#0A0A0F' }]}>{c}</Text>
                     </TouchableOpacity>
                   ))}
                 </View>
@@ -190,16 +214,27 @@ export default function TransacoesScreen() {
               <TouchableOpacity
                 style={estilos.linha}
                 onPress={() => setEditandoId(editandoId === item.id ? null : item.id)}>
+                <View style={estilos.avatar}>
+                  <Text style={estilos.avatarLetra}>{(item.descricao ?? '?').charAt(0).toUpperCase()}</Text>
+                </View>
                 <View style={{ flex: 1 }}>
                   <Text style={estilos.descricao}>{item.descricao ?? 'Sem descrição'}</Text>
                   <Text style={estilos.legenda}>
-                    {formatarData(item.data)} · {item.account?.banco ?? ''} · {item.categoria}
+                    {formatarData(item.data)} · {item.account?.banco ?? ''}
                   </Text>
                 </View>
-                <Text style={{ color: item.tipo === 'income' ? Cores.destaque : Cores.perigo, fontWeight: '600' }}>
-                  {item.tipo === 'income' ? '+' : '-'}
-                  {formatarCentavos(item.valorCentavos, item.account?.moeda)}
-                </Text>
+                <View style={{ alignItems: 'flex-end' }}>
+                  <Text
+                    style={{
+                      color: item.tipo === 'income' ? Cores.destaque : Cores.perigo,
+                      fontFamily: Fontes.semibold,
+                      fontSize: 15,
+                    }}>
+                    {item.tipo === 'income' ? '+' : '-'}
+                    {formatarCentavos(item.valorCentavos, item.account?.moeda)}
+                  </Text>
+                  <Text style={estilos.legenda}>{item.categoria}</Text>
+                </View>
               </TouchableOpacity>
               {editandoId === item.id ? (
                 <View style={estilos.corrigir}>
@@ -223,21 +258,28 @@ export default function TransacoesScreen() {
 
 const estilos = StyleSheet.create({
   container: { flex: 1, backgroundColor: Cores.fundo, padding: 20 },
-  titulo: { color: Cores.texto, fontSize: 22, fontWeight: 'bold', marginTop: 24, marginBottom: 16 },
-  chip: { paddingHorizontal: 14, paddingVertical: 8, borderRadius: 20, backgroundColor: Cores.card, borderWidth: 1, borderColor: Cores.borda, marginRight: 8, marginBottom: 8, height: 36 },
+  titulo: { color: Cores.texto, fontSize: 24, fontFamily: Fontes.bold, marginTop: 24, marginBottom: 4 },
+  subtitulo: { color: Cores.textoSuave, fontSize: 13, fontFamily: Fontes.regular, marginBottom: 16 },
+  estatisticas: { flexDirection: 'row', gap: 8, marginBottom: 16 },
+  estatistica: { flex: 1, backgroundColor: Cores.cardAlt, borderRadius: 8, padding: 14, alignItems: 'center' },
+  estatisticaValor: { color: Cores.texto, fontSize: 16, fontFamily: Fontes.semibold },
+  estatisticaRotulo: { color: Cores.textoSecundario, fontSize: 12, fontFamily: Fontes.regular, marginTop: 4 },
+  chip: { paddingHorizontal: 14, paddingVertical: 8, borderRadius: 8, backgroundColor: Cores.chip, borderWidth: 1, borderColor: Cores.borda, marginRight: 8, marginBottom: 8, height: 36, justifyContent: 'center' },
   chipAtivo: { backgroundColor: Cores.destaque, borderColor: Cores.destaque },
-  chipTexto: { color: Cores.texto, fontSize: 13 },
-  erro: { color: Cores.perigo, marginVertical: 8 },
-  ok: { color: Cores.destaque, marginVertical: 8 },
-  vazio: { color: Cores.textoSecundario, textAlign: 'center', paddingVertical: 24 },
-  linha: { flexDirection: 'row', alignItems: 'center', backgroundColor: Cores.card, borderRadius: 10, padding: 14, marginBottom: 8, borderWidth: 1, borderColor: Cores.borda },
-  descricao: { color: Cores.texto, fontSize: 15 },
-  legenda: { color: Cores.textoSecundario, fontSize: 12, marginTop: 2 },
-  form: { marginTop: 16, backgroundColor: Cores.card, borderRadius: 14, padding: 16, borderWidth: 1, borderColor: Cores.borda },
-  secao: { color: Cores.texto, fontSize: 16, fontWeight: 'bold', marginBottom: 12 },
-  input: { borderWidth: 1, borderColor: Cores.borda, backgroundColor: Cores.fundo, color: Cores.texto, padding: 12, marginBottom: 12, borderRadius: 10, fontSize: 15 },
+  chipTexto: { color: Cores.texto, fontSize: 13, fontFamily: Fontes.regular },
+  erro: { color: Cores.perigo, marginVertical: 8, fontFamily: Fontes.regular },
+  ok: { color: Cores.destaque, marginVertical: 8, fontFamily: Fontes.regular },
+  vazio: { color: Cores.textoSecundario, textAlign: 'center', paddingVertical: 24, fontFamily: Fontes.regular },
+  linha: { flexDirection: 'row', alignItems: 'center', backgroundColor: Cores.card, borderRadius: 10, padding: 14, marginBottom: 8 },
+  avatar: { width: 40, height: 40, borderRadius: 8, backgroundColor: Cores.cardAlt, alignItems: 'center', justifyContent: 'center', marginRight: 12 },
+  avatarLetra: { color: Cores.texto, fontSize: 16, fontFamily: Fontes.semibold },
+  descricao: { color: Cores.texto, fontSize: 15, fontFamily: Fontes.regular },
+  legenda: { color: Cores.textoSecundario, fontSize: 12, marginTop: 2, fontFamily: Fontes.regular },
+  form: { marginTop: 16, backgroundColor: Cores.card, borderRadius: 14, padding: 16 },
+  secao: { color: Cores.texto, fontSize: 16, fontFamily: Fontes.bold, marginBottom: 12 },
+  input: { borderWidth: 1, borderColor: Cores.borda, backgroundColor: Cores.fundo, color: Cores.texto, padding: 12, marginBottom: 12, borderRadius: 10, fontSize: 15, fontFamily: Fontes.regular },
   chips: { flexDirection: 'row', flexWrap: 'wrap', marginBottom: 4 },
-  botao: { backgroundColor: Cores.destaque, padding: 14, borderRadius: 10, alignItems: 'center', marginTop: 4 },
-  botaoTexto: { color: '#000', fontWeight: 'bold', fontSize: 15 },
+  botao: { backgroundColor: Cores.destaque, padding: 14, borderRadius: 8, alignItems: 'center', marginTop: 4 },
+  botaoTexto: { color: '#0A0A0F', fontFamily: Fontes.bold, fontSize: 15 },
   corrigir: { backgroundColor: Cores.card, borderRadius: 10, padding: 12, marginBottom: 12, borderWidth: 1, borderColor: Cores.borda },
 });
