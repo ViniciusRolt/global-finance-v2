@@ -102,6 +102,44 @@ npm run dev:lan          # ou: npm run dev:tunnel (veja abaixo)
 > não conectar, leia `frontend/TROUBLESHOOTING.md` — é o guia do bloqueio
 > que travou o teste no iPhone em setembro de 2026.
 
+## Deploy de teste na Railway (sem cartão)
+
+Preparado, mas **ainda não publicado** — o cadastro é do dono do
+repositório. A Railway tem plano Free com US$ 5 de crédito de uso por
+mês, sem cartão de crédito, com até 3 serviços: cabe a API NestJS +
+PostgreSQL. Limites honestos: os serviços **dormem após 5–10 minutos**
+sem uso (a primeira abertura demora) e, se o crédito do mês acabar,
+param até o ciclo seguinte. É para testar com dados fictícios, não para
+produção.
+
+Passo a passo:
+
+1. Crie a conta na Railway com o GitHub (sem cartão).
+2. Novo projeto a partir deste repositório
+   (`ViniciusRolt/global-finance-v2`), com um serviço de **root
+   directory `backend/`**. O `backend/railway.json` já diz para buildar
+   pelo `backend/Dockerfile` e iniciar com
+   `npx prisma migrate deploy && node dist/main` — as migrations rodam
+   antes de a API subir.
+3. Adicione o **PostgreSQL** de um clique no mesmo projeto.
+4. Variáveis do serviço da API:
+   - `DATABASE_URL` — referência à variável do serviço Postgres
+     (`${{Postgres.DATABASE_URL}}`), nunca colada à mão;
+   - `NODE_ENV=production`;
+   - `JWT_SECRET` — gere um valor aleatório na hora (nunca no código);
+   - `JWT_EXPIRATION=7d`;
+   - `FRONTEND_URL` — origem exata da prévia web, para fechar o CORS.
+   A porta vem de `PORT`, que a Railway injeta e a API já lê.
+5. Gere um domínio público para o serviço da API (Settings → Networking).
+6. Rode o seed **uma vez** para criar a conta de demonstração com dados
+   fictícios (ex.: pela Railway CLI, a partir de `backend/`:
+   `railway run npm run seed`). Antes de qualquer uso real, apague a
+   conta demo e o botão de demonstração.
+7. Aponte o frontend para a API publicada:
+   `EXPO_PUBLIC_API_URL=https://<dominio-da-api>` no build web/mobile, e
+   teste o login demo de ponta a ponta antes de mandar o link para
+   alguém.
+
 ## Estrutura do repositório
 
 ```
@@ -135,16 +173,14 @@ global-finance-v2/
 - **Testes automatizados.** Não há testes ainda — nem de unidade, nem
   end-to-end. Isso precisa existir antes de qualquer beta com usuários
   reais.
-- **Deploy / hospedagem.** Nada em produção — só um deploy de teste no
-  Render, descrito em `render.yaml` na raiz: Postgres gratuito + API
-  NestJS + site estático do Expo (web). Para subir: Render Dashboard >
-  New > Blueprint, conecte este repositório e confirme os 3 recursos no
-  plano Free; depois confira as URLs reais e ajuste `FRONTEND_URL` na
-  API e `EXPO_PUBLIC_API_URL` no site se forem diferentes das previstas
-  no arquivo. Antes de qualquer uso real: segredo JWT de verdade (o
-  Blueprint já gera um), CORS fechado (`FRONTEND_URL`), e nada de
-  credencial em `.env` commitado. O plano Free dorme sem uso e o banco
-  gratuito expira após 90 dias — é só para testar.
+- **Deploy / hospedagem.** Nada em produção ainda. O caminho preparado
+  é o deploy de teste na Railway (sem cartão), descrito na seção
+  "Deploy de teste na Railway" acima — falta o cadastro do dono e os
+  passos de lá. Também existe um `render.yaml` na raiz (Postgres + API
+  + site estático no Render), mas o Render pediu cartão para
+  verificação de identidade, então ele ficou como alternativa parada.
+  Antes de qualquer uso real: segredo JWT de verdade, CORS fechado
+  (`FRONTEND_URL`), e nada de credencial em `.env` commitado.
 - **Teste num iPhone físico.** O guia de troubleshooting existe, mas
   ninguém testou o app num aparelho real ainda — só no navegador e no
   emulador.
