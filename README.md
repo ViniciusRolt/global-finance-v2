@@ -58,6 +58,28 @@ O workflow sozinho não ativa o Pages — sem esse passo, o link dá 404.
   apaga a meta; ela só passa a mostrar "Sem conta vinculada".
 - **Dashboard** com saldo por moeda (sem somar BRL com GBP — isso seria
   mentir), transações recentes e gastos por categoria no mês.
+- **Sugestões da IA** na Visão geral e **Conselheiro de IA** (item "IA"
+  na barra inferior): respostas e cards calculados de forma
+  determinística a partir das transações, contas e metas reais do
+  usuário — quem calcula é o sistema, a IA só explica, sempre com a
+  base curta do cálculo. Sem chave de LLM, sem API externa, sem número
+  inventado, sem recomendação de investimento e sem mover dinheiro.
+  Ex.: categoria que subiu no mês com a conta de direcionar um
+  percentual para uma meta e os dias que o prazo encurta; previsão de
+  fechamento do mês; quanto dá pra guardar; gasto fora do padrão.
+- **Planos Basic/Plus (modelo proposto, em conversa entre os sócios)**:
+  Basic com 1 conta vinculada por país (quem mora fora consegue 1 no
+  Brasil + 1 no país onde vive), 1 meta e Conselheiro limitado
+  (proposta: 10 perguntas/mês); Plus com contas e metas ilimitadas,
+  Conselheiro liberado e todas as sugestões personalizadas. Os limites
+  vivem num lugar só (`backend/src/plans/planos.ts`) porque o limite de
+  contas do Basic ainda será fechado com o sócio, e o **preço do Plus
+  está em definição — não há cobrança real nem gateway de pagamento**.
+  Ao bater num limite, o app mostra o convite ao Plus. A conta de
+  demonstração do seed é Plus só para demonstração. Para testar os dois
+  planos localmente, `ALLOW_DEV_PLAN_SWITCH=true` libera
+  `POST /plans/dev/alternar`; sem essa variável, ninguém vira Plus por
+  esse caminho.
 
 ## Design
 
@@ -159,11 +181,13 @@ global-finance-v2/
 │       ├── transactions/ # CRUD, resumo, importação CSV
 │       ├── categories/ # regras de categorização
 │       ├── goals/      # metas
+│       ├── plans/      # Basic/Plus: limites (modelo proposto) e uso
+│       ├── ai/         # sugestões + Conselheiro (determinístico)
 │       ├── exchange/   # Frankfurter + cache de taxas
 │       ├── open-finance/ # adapter stub (ainda não implementado)
 │       └── common/     # money.ts, categorias.ts
 ├── frontend/           # Expo (SDK 57) + React Native + Expo Router
-│   └── src/app/(tabs)/ # Overview, Contas, Transações, Conversor, Metas
+│   └── src/app/(tabs)/ # Overview, Contas, Transações, Conversor, Metas, IA
 ├── docker-compose.yml  # Postgres local (API opcional via profile)
 └── README.md
 ```
@@ -174,9 +198,13 @@ global-finance-v2/
   só existe importação manual de CSV. Existe um *adapter stub* em
   `backend/src/open-finance/` marcando onde essa integração vai entrar —
   ele não faz nada ainda, de propósito.
-- **Agente de IA** para responder perguntas sobre as finanças ("quanto
-  gastei com delivery este mês?"). O motor de categorias já existe; o
-  agente é o próximo passo.
+- **Cobrança do Plus e decisão comercial final.** O modelo Basic/Plus
+  existe no código como proposta (limites centralizados, preço em
+  definição), mas não há gateway de pagamento, assinatura nem preço
+  fechado — e o limite de contas do Basic ainda será conversado entre
+  os sócios. Relatório mensal, histórico completo/exportação e
+  simulação de prazo aparecem na tela do Plus como itens do plano,
+  ainda sem implementação completa.
 - **Testes automatizados.** Não há testes ainda — nem de unidade, nem
   end-to-end. Isso precisa existir antes de qualquer beta com usuários
   reais.

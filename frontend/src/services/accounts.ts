@@ -4,6 +4,7 @@ export interface Conta {
   id: string;
   banco: string;
   moeda: string;
+  pais?: string | null;
   saldoCentavos: number;
   criadoEm?: string;
 }
@@ -16,6 +17,7 @@ export async function listarContas(): Promise<Conta[]> {
 export async function criarConta(dados: {
   banco: string;
   moeda: string;
+  pais?: string;
   saldoCentavos?: number;
 }): Promise<Conta> {
   const { data } = await api.post<Conta>('/users/accounts', dados);

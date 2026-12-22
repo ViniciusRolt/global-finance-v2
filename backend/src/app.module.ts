@@ -6,6 +6,8 @@ import { ExchangeModule } from './exchange/exchange.module';
 import { TransactionsModule } from './transactions/transactions.module';
 import { CategoriesModule } from './categories/categories.module';
 import { GoalsModule } from './goals/goals.module';
+import { PlansModule } from './plans/plans.module';
+import { AiModule } from './ai/ai.module';
 import { PrismaService } from './prisma.service';
 
 @Module({
@@ -20,6 +22,8 @@ import { PrismaService } from './prisma.service';
     TransactionsModule,
     CategoriesModule,
     GoalsModule,
+    PlansModule,
+    AiModule,
   ],
   providers: [PrismaService],
   exports: [PrismaService],

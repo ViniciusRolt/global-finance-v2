@@ -85,10 +85,13 @@ async function main() {
   }
 
   const senhaHash = await bcrypt.hash(DEMO_SENHA, 10);
+  // Demo em plano Plus SÓ para demonstração (ver sugestões da IA,
+  // Conselheiro liberado e metas ilimitadas). Usuário real nasce Basic;
+  // não há cobrança real neste código.
   const usuario = await prisma.user.upsert({
     where: { email: DEMO_EMAIL },
-    update: { nome: 'Usuário Demo', senha: senhaHash },
-    create: { email: DEMO_EMAIL, nome: 'Usuário Demo', senha: senhaHash },
+    update: { nome: 'Usuário Demo', senha: senhaHash, plano: 'plus' },
+    create: { email: DEMO_EMAIL, nome: 'Usuário Demo', senha: senhaHash, plano: 'plus' },
   });
 
   // Limpa os dados demo anteriores para o seed ser idempotente.
@@ -98,13 +101,13 @@ async function main() {
 
   const contas = {
     nubank: await prisma.account.create({
-      data: { userId: usuario.id, banco: 'Nubank', moeda: 'BRL', saldoCentavos: 0 },
+      data: { userId: usuario.id, banco: 'Nubank', moeda: 'BRL', pais: 'BR', saldoCentavos: 0 },
     }),
     wise: await prisma.account.create({
-      data: { userId: usuario.id, banco: 'Wise', moeda: 'GBP', saldoCentavos: 0 },
+      data: { userId: usuario.id, banco: 'Wise', moeda: 'GBP', pais: 'GB', saldoCentavos: 0 },
     }),
     usd: await prisma.account.create({
-      data: { userId: usuario.id, banco: 'Chase', moeda: 'USD', saldoCentavos: 0 },
+      data: { userId: usuario.id, banco: 'Chase', moeda: 'USD', pais: 'US', saldoCentavos: 0 },
     }),
   };
 

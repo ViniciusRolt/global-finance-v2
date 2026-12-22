@@ -50,7 +50,7 @@ export class UsersController {
   @Post('accounts')
   async linkAccount(
     @Request() req: any,
-    @Body() data: { banco: string; moeda: string; saldoCentavos?: number },
+    @Body() data: { banco: string; moeda: string; pais?: string; saldoCentavos?: number },
   ) {
     // data = { banco: "Barclays", moeda: "GBP", saldoCentavos: 500000 }
     return this.usersService.linkAccount(req.user.id, data);

@@ -1,10 +1,14 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../prisma.service';
 import { CreateGoalDto } from './dto/create-goal.dto';
+import { PlansService } from '../plans/plans.service';
 
 @Injectable()
 export class GoalsService {
-  constructor(private prisma: PrismaService) {}
+  constructor(
+    private prisma: PrismaService,
+    private plans: PlansService,
+  ) {}
 
   private async buscarDoUsuario(userId: string, id: string) {
     const meta = await this.prisma.goal.findUnique({ where: { id } });
@@ -41,6 +45,8 @@ export class GoalsService {
   }
 
   async criar(userId: string, data: CreateGoalDto) {
+    // Limite proposto do Basic: 1 meta (Plus: ilimitado).
+    await this.plans.assertPodeCriarMeta(userId);
     const moeda = (data.moeda ?? 'BRL').toUpperCase();
     if (data.contaId) {
       const conta = await this.prisma.account.findUnique({ where: { id: data.contaId } });

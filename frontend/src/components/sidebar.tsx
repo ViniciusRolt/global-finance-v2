@@ -11,6 +11,7 @@ const ITENS = [
   { rota: '/transacoes', titulo: 'Transações' },
   { rota: '/conversor', titulo: 'Conversor' },
   { rota: '/metas', titulo: 'Metas' },
+  { rota: '/ia', titulo: 'Conselheiro IA' },
 ] as const;
 
 export default function Sidebar() {

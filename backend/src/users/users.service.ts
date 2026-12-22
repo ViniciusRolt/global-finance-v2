@@ -1,14 +1,19 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../prisma.service';
+import { PlansService } from '../plans/plans.service';
+import { paisDaMoeda } from '../plans/planos';
 
 @Injectable()
 export class UsersService {
-  constructor(private prisma: PrismaService) {}
+  constructor(
+    private prisma: PrismaService,
+    private plans: PlansService,
+  ) {}
 
   async getProfile(userId: string) {
     const usuario = await this.prisma.user.findUnique({
       where: { id: userId },
-      select: { id: true, email: true, nome: true, criadoEm: true },
+      select: { id: true, email: true, nome: true, plano: true, criadoEm: true },
     });
     if (!usuario) throw new NotFoundException('Usuário não encontrado');
     return usuario;
@@ -27,7 +32,7 @@ export class UsersService {
   async getDashboard(userId: string) {
     const contas = await this.prisma.account.findMany({
       where: { userId },
-      select: { id: true, banco: true, moeda: true, saldoCentavos: true },
+      select: { id: true, banco: true, moeda: true, pais: true, saldoCentavos: true },
     });
 
     // Total em centavos, por moeda — nada de somar BRL com GBP.
@@ -75,12 +80,20 @@ export class UsersService {
     };
   }
 
-  async linkAccount(userId: string, data: { banco: string; moeda: string; saldoCentavos?: number }) {
+  async linkAccount(
+    userId: string,
+    data: { banco: string; moeda: string; pais?: string; saldoCentavos?: number },
+  ) {
+    const moeda = data.moeda.toUpperCase();
+    const pais = (data.pais ?? paisDaMoeda(moeda)).toUpperCase();
+    // Limite proposto do Basic: 1 conta por país (Plus: ilimitado).
+    await this.plans.assertPodeVincularConta(userId, pais);
     return this.prisma.account.create({
       data: {
         userId,
         banco: data.banco,
-        moeda: data.moeda,
+        moeda,
+        pais,
         saldoCentavos: data.saldoCentavos ?? 0,
       },
     });
@@ -102,7 +115,7 @@ export class UsersService {
   async getAccounts(userId: string) {
     return this.prisma.account.findMany({
       where: { userId },
-      select: { id: true, banco: true, moeda: true, saldoCentavos: true, criadoEm: true },
+      select: { id: true, banco: true, moeda: true, pais: true, saldoCentavos: true, criadoEm: true },
       orderBy: { criadoEm: 'desc' },
     });
   }

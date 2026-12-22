@@ -38,6 +38,7 @@ export default function TabsLayout() {
           <Tabs.Screen name="transacoes" options={{ title: 'Transacoes', tabBarIcon: icone('💸') }} />
           <Tabs.Screen name="conversor" options={{ title: 'Conversor', tabBarIcon: icone('💱') }} />
           <Tabs.Screen name="metas" options={{ title: 'Metas', tabBarIcon: icone('🎯') }} />
+          <Tabs.Screen name="ia" options={{ title: 'IA', tabBarIcon: icone('💬') }} />
         </Tabs>
       </View>
     </View>

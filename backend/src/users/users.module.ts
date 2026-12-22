@@ -3,9 +3,10 @@ import { UsersController } from './users.controller';
 import { UsersService } from './users.service';
 import { PrismaService } from '../prisma.service';
 import { AuthModule } from '../auth/auth.module';
+import { PlansModule } from '../plans/plans.module';
 
 @Module({
-  imports: [AuthModule],
+  imports: [AuthModule, PlansModule],
   controllers: [UsersController],
   providers: [UsersService, PrismaService],
   exports: [UsersService],

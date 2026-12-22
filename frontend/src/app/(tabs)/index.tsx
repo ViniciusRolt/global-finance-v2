@@ -23,6 +23,8 @@ import Svg, { Circle, Defs, G, LinearGradient, Path, Stop } from 'react-native-s
 import api from '@/services/api';
 import { listarMetas, type Meta } from '@/services/goals';
 import { listarTransacoes, type Transacao } from '@/services/transactions';
+import { listarSugestoes, type SugestoesIA } from '@/services/ai';
+import PlusModal from '@/components/plus-modal';
 import { useAuth } from '@/context/auth-context';
 import { bandeiraMoeda, Cores, corCategoria, Fontes } from '@/constants/cores';
 import { formatarCentavos, formatarData } from '@/lib/formatar';
@@ -124,17 +126,23 @@ export default function OverviewScreen() {
   const [carregando, setCarregando] = useState(true);
   const [erro, setErro] = useState('');
   const [larguraGrafico, setLarguraGrafico] = useState(440);
+  const [sugestoesIA, setSugestoesIA] = useState<SugestoesIA | null>(null);
+  const [plusAberto, setPlusAberto] = useState(false);
 
   const carregar = useCallback(async () => {
     try {
-      const [{ data }, ms, ts] = await Promise.all([
+      const [{ data }, ms, ts, sug] = await Promise.all([
         api.get<Dashboard>('/users/dashboard'),
         listarMetas(),
         listarTransacoes(),
+        // Sugestões da IA: calculadas no backend dos dados reais.
+        // Se falhar, o card mostra estado vazio — sem número inventado.
+        listarSugestoes().catch(() => null),
       ]);
       setDados(data);
       setMetas(ms);
       setTransacoes(ts);
+      setSugestoesIA(sug);
       const moedas = Object.keys(data.saldoTotalPorMoeda ?? {});
       setMoeda((atual) => (moedas.includes(atual) ? atual : moedas.includes('GBP') ? 'GBP' : moedas[0] ?? 'BRL'));
       setErro('');
@@ -253,71 +261,8 @@ export default function OverviewScreen() {
     };
   }, [dados, transacoes, moeda, mes]);
 
-  // ---- Insights de IA: calculados dos mesmos dados, sem número inventado.
-  const insights = useMemo(() => {
-    const lista: { titulo: string; cor: string; texto: string; tempo: string }[] = [];
-    const { receitaMes, despesaMes, gasto7, gastoPrev7, categorias } = derivado;
-    if (receitaMes > 0 && despesaMes <= receitaMes) {
-      lista.push({
-        titulo: 'Bom trabalho',
-        cor: Cores.destaque,
-        texto: `Suas despesas em ${rotuloMes(mes)} (${formatarCentavos(despesaMes, moeda)}) estão abaixo da sua receita (${formatarCentavos(receitaMes, moeda)}).`,
-        tempo: rotuloMesCurto(mes),
-      });
-    } else if (receitaMes > 0) {
-      lista.push({
-        titulo: 'Atenção',
-        cor: Cores.amarelo,
-        texto: `Suas despesas em ${rotuloMes(mes)} superaram sua receita em ${formatarCentavos(despesaMes - receitaMes, moeda)}.`,
-        tempo: rotuloMesCurto(mes),
-      });
-    } else {
-      lista.push({
-        titulo: 'Comece por aqui',
-        cor: Cores.destaque,
-        texto: 'Registre sua primeira receita do mês para acompanhar o saldo por moeda.',
-        tempo: rotuloMesCurto(mes),
-      });
-    }
-    if (gasto7 > 0 || gastoPrev7 > 0) {
-      const diff = gastoPrev7 > 0 ? ((gasto7 - gastoPrev7) / gastoPrev7) * 100 : null;
-      if (gasto7 > gastoPrev7) {
-        lista.push({
-          titulo: 'Alerta de gastos',
-          cor: Cores.amarelo,
-          texto:
-            diff !== null
-              ? `Seus gastos subiram ${Math.round(diff)}% nos últimos 7 dias em relação aos 7 dias anteriores.`
-              : 'Seus gastos nos últimos 7 dias foram maiores que nos 7 dias anteriores.',
-          tempo: `Últimos 7 dias · ${rotuloMesCurto(mes)}`,
-        });
-      } else {
-        lista.push({
-          titulo: 'Gastos sob controle',
-          cor: Cores.destaque,
-          texto:
-            diff !== null
-              ? `Seus gastos nos últimos 7 dias ficaram ${Math.round(-diff)}% abaixo dos 7 dias anteriores.`
-              : 'Sem gastos nos últimos 7 dias.',
-          tempo: `Últimos 7 dias · ${rotuloMesCurto(mes)}`,
-        });
-      }
-    }
-    const maior = categorias[0];
-    if (maior) {
-      const economia = Math.round(maior.totalCentavos * 0.1);
-      const meta = metas[0];
-      lista.push({
-        titulo: 'Sugestão',
-        cor: Cores.azul,
-        texto: meta
-          ? `Reduzir os gastos com ${maior.categoria} em ${formatarCentavos(economia, moeda)} por mês pode te ajudar a atingir sua meta ${meta.nome} mais cedo.`
-          : `Reduzir os gastos com ${maior.categoria} em ${formatarCentavos(economia, moeda)} por mês pode virar uma reserva.`,
-        tempo: rotuloMesCurto(mes),
-      });
-    }
-    return lista.slice(0, 3);
-  }, [derivado, metas, moeda, mes]);
+  // Sugestões da IA vêm da API (GET /ai/sugestoes), calculadas no
+  // backend a partir dos dados reais — nada de insight local duplicado.
 
   // Meses que têm transação, para o seletor do cabeçalho.
   const mesesDisponiveis = useMemo(
@@ -538,25 +483,30 @@ export default function OverviewScreen() {
 
         <View style={[estilos.card, { flex: largo ? 1.05 : 1 }]}>
           <View style={estilos.cardCabecalho}>
-            <Text style={estilos.cardTituloForte}>Informações de IA</Text>
-            <Text style={estilos.verTudo}>See all</Text>
+            <Text style={estilos.cardTituloForte}>Sugestões da IA</Text>
+            {sugestoesIA?.plano === 'plus' ? <Text style={estilos.seloPlus}>Plus</Text> : null}
           </View>
-          {insights.length ? (
-            insights.map((ins) => (
-              <View key={ins.titulo} style={estilos.insight}>
+          {sugestoesIA?.sugestoes.length ? (
+            sugestoesIA.sugestoes.map((sug) => (
+              <View key={sug.id} style={estilos.insight}>
                 <View style={[estilos.insightPonto, { backgroundColor: Cores.cardAlt }]} />
                 <View style={{ flex: 1 }}>
-                  <View style={estilos.insightTopo}>
-                    <Text style={[estilos.insightTitulo, { color: ins.cor }]}>{ins.titulo}</Text>
-                    <Text style={estilos.insightTempo}>{ins.tempo}</Text>
-                  </View>
-                  <Text style={estilos.insightTexto}>{ins.texto}</Text>
+                  <Text style={[estilos.insightTitulo, { color: Cores.destaque }]}>{sug.titulo}</Text>
+                  <Text style={estilos.insightTexto}>{sug.texto}</Text>
+                  <Text style={estilos.insightBase}>{sug.base}</Text>
                 </View>
               </View>
             ))
           ) : (
-            <Text style={estilos.vazio}>Sem dados suficientes para insights</Text>
+            <Text style={estilos.vazio}>Sem dados suficientes para sugestões ainda</Text>
           )}
+          {sugestoesIA && sugestoesIA.bloqueadas > 0 ? (
+            <TouchableOpacity onPress={() => setPlusAberto(true)}>
+              <Text style={estilos.linkMenta}>
+                + {sugestoesIA.bloqueadas} sugestões personalizadas no Plus
+              </Text>
+            </TouchableOpacity>
+          ) : null}
         </View>
       </View>
 
@@ -676,6 +626,7 @@ export default function OverviewScreen() {
           </Link>
         </View>
       </View>
+      <PlusModal visivel={plusAberto} onFechar={() => setPlusAberto(false)} />
     </ScrollView>
   );
 }
@@ -739,6 +690,8 @@ const estilos = StyleSheet.create({
   insightTopo: { flexDirection: 'row', justifyContent: 'space-between', gap: 8 },
   insightTitulo: { fontSize: 13, fontFamily: Fontes.semibold },
   insightTempo: { color: Cores.textoSecundario, fontSize: 11, fontFamily: Fontes.regular },
+  insightBase: { color: Cores.textoSecundario, fontSize: 11, fontFamily: Fontes.regular, marginTop: 4, lineHeight: 15 },
+  seloPlus: { color: '#0A0A0F', backgroundColor: Cores.destaque, fontSize: 11, fontFamily: Fontes.bold, paddingHorizontal: 8, paddingVertical: 2, borderRadius: 8, overflow: 'hidden' },
   insightTexto: { color: Cores.textoSuave, fontSize: 12, fontFamily: Fontes.regular, marginTop: 2, lineHeight: 17 },
   linhaConta: { flexDirection: 'row', alignItems: 'center', paddingVertical: 10 },
   iconeConta: { width: 36, height: 36, borderRadius: 18, marginRight: 12 },

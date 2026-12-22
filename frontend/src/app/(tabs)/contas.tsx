@@ -5,6 +5,8 @@ import { useFocusEffect } from 'expo-router';
 import { Cores, Fontes, gradienteBanco } from '@/constants/cores';
 import { formatarCentavos, reaisParaCentavos } from '@/lib/formatar';
 import { criarConta, desvincularConta, listarContas, type Conta } from '@/services/accounts';
+import PlusModal from '@/components/plus-modal';
+import { ehLimitePlus, mensagemErro } from '@/services/plans';
 
 const MOEDAS = ['BRL', 'GBP', 'USD', 'EUR'];
 
@@ -18,6 +20,8 @@ export default function ContasScreen() {
   const [salvando, setSalvando] = useState(false);
   const [ok, setOk] = useState('');
   const [confirmandoId, setConfirmandoId] = useState<string | null>(null);
+  const [plusAberto, setPlusAberto] = useState(false);
+  const [motivoPlus, setMotivoPlus] = useState('');
 
   const carregar = useCallback(async () => {
     try {
@@ -52,7 +56,12 @@ export default function ContasScreen() {
       setOk('Conta criada');
       await carregar();
     } catch (e: any) {
-      setErro(e?.message ?? 'Não foi possível criar a conta');
+      if (ehLimitePlus(e)) {
+        setMotivoPlus(mensagemErro(e, 'Limite do plano Basic atingido.'));
+        setPlusAberto(true);
+      } else {
+        setErro(mensagemErro(e, 'Não foi possível criar a conta'));
+      }
     } finally {
       setSalvando(false);
     }
@@ -129,7 +138,7 @@ export default function ContasScreen() {
         renderItem={({ item, index }) => (
           <LinearGradient colors={gradienteBanco(item.banco, index)} style={estilos.card} start={{ x: 0.5, y: 0 }} end={{ x: 0.5, y: 1 }}>
             <Text style={estilos.banco}>{item.banco.toUpperCase()}</Text>
-            <Text style={estilos.tipoConta}>Conta · {item.moeda}</Text>
+            <Text style={estilos.tipoConta}>Conta · {item.moeda}{item.pais ? ` · ${item.pais}` : ''}</Text>
             <Text style={estilos.saldoLabel}>Saldo:</Text>
             <Text style={estilos.saldo}>{formatarCentavos(item.saldoCentavos, item.moeda)}</Text>
             {confirmandoId === item.id ? (
@@ -154,6 +163,7 @@ export default function ContasScreen() {
           </LinearGradient>
         )}
       />
+      <PlusModal visivel={plusAberto} motivo={motivoPlus} onFechar={() => setPlusAberto(false)} />
     </View>
   );
 }

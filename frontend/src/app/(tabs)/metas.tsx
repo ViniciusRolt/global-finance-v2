@@ -5,6 +5,8 @@ import { Cores, Fontes } from '@/constants/cores';
 import { formatarCentavos, reaisParaCentavos } from '@/lib/formatar';
 import { listarContas, type Conta } from '@/services/accounts';
 import { criarMeta, listarMetas, removerMeta, type Meta } from '@/services/goals';
+import PlusModal from '@/components/plus-modal';
+import { ehLimitePlus, mensagemErro } from '@/services/plans';
 
 const MOEDAS = ['BRL', 'GBP', 'USD'];
 
@@ -23,6 +25,8 @@ export default function MetasScreen() {
   const [moeda, setMoeda] = useState('BRL');
   const [contaId, setContaId] = useState<string | null>(null);
   const [prazo, setPrazo] = useState('');
+  const [plusAberto, setPlusAberto] = useState(false);
+  const [motivoPlus, setMotivoPlus] = useState('');
 
   const carregar = useCallback(async () => {
     try {
@@ -62,8 +66,13 @@ export default function MetasScreen() {
       setContaId(null);
       setFormAberto(false);
       await carregar();
-    } catch {
-      setErro('Não foi possível criar a meta');
+    } catch (e: any) {
+      if (ehLimitePlus(e)) {
+        setMotivoPlus(mensagemErro(e, 'Limite do plano Basic atingido.'));
+        setPlusAberto(true);
+      } else {
+        setErro(mensagemErro(e, 'Não foi possível criar a meta'));
+      }
     }
   }
 
@@ -159,6 +168,7 @@ export default function MetasScreen() {
           </View>
         )}
       />
+      <PlusModal visivel={plusAberto} motivo={motivoPlus} onFechar={() => setPlusAberto(false)} />
     </View>
   );
 }

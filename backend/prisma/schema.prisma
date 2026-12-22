@@ -18,6 +18,13 @@ model User {
   email        String   @unique
   senha        String
   nome         String
+  // Plano Basic/Plus — modelo proposto (limites em src/plans/planos.ts,
+  // preço em definição, sem cobrança real). Padrão: 'basic'.
+  plano        String   @default("basic")
+  // Contador de perguntas ao Conselheiro de IA no mês de referência
+  // (ex.: "2026-12"); zera ao virar o mês. Plus não usa o contador.
+  conselheiroPerguntasMes Int     @default(0)
+  conselheiroMesRef       String?
   criadoEm     DateTime @default(now())
   atualizadoEm DateTime @updatedAt
 
@@ -34,6 +41,10 @@ model Account {
   userId        String
   banco         String
   moeda         String // ISO 4217: BRL, GBP, USD, EUR...
+  // País da conta (ISO 3166-1 alfa-2: BR, GB, US...), para o limite
+  // proposto do Basic de 1 conta por país. Null em contas antigas:
+  // o país é derivado da moeda (BRL->BR, GBP->GB, USD->US).
+  pais          String?
   saldoCentavos Int      @default(0)
   criadoEm      DateTime @default(now())
   atualizadoEm  DateTime @updatedAt
