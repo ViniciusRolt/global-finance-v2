@@ -4,7 +4,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { useFocusEffect } from 'expo-router';
 import { Cores, Fontes, gradienteBanco } from '@/constants/cores';
 import { formatarCentavos, reaisParaCentavos } from '@/lib/formatar';
-import { criarConta, listarContas, type Conta } from '@/services/accounts';
+import { criarConta, desvincularConta, listarContas, type Conta } from '@/services/accounts';
 
 const MOEDAS = ['BRL', 'GBP', 'USD', 'EUR'];
 
@@ -17,6 +17,7 @@ export default function ContasScreen() {
   const [saldo, setSaldo] = useState('');
   const [salvando, setSalvando] = useState(false);
   const [ok, setOk] = useState('');
+  const [confirmandoId, setConfirmandoId] = useState<string | null>(null);
 
   const carregar = useCallback(async () => {
     try {
@@ -57,6 +58,21 @@ export default function ContasScreen() {
     }
   }
 
+  async function desvincular(id: string) {
+    try {
+      await desvincularConta(id);
+      setConfirmandoId(null);
+      setOk('Conta desvinculada');
+      await carregar();
+    } catch {
+      setErro('Não foi possível desvincular a conta');
+    }
+  }
+
+  // Totais por moeda — nunca somar BRL com GBP.
+  const totaisPorMoeda: Record<string, number> = {};
+  for (const c of contas) totaisPorMoeda[c.moeda] = (totaisPorMoeda[c.moeda] ?? 0) + c.saldoCentavos;
+
   if (carregando) {
     return (
       <View style={estilos.centro}>
@@ -71,6 +87,11 @@ export default function ContasScreen() {
       <Text style={estilos.subtitulo}>Vincular mais conta</Text>
       {erro ? <Text style={estilos.erro}>{erro}</Text> : null}
       {ok ? <Text style={estilos.ok}>{ok}</Text> : null}
+      {Object.entries(totaisPorMoeda).map(([moedaTotal, total]) => (
+        <Text key={moedaTotal} style={estilos.totalMoeda}>
+          Total {moedaTotal}: {formatarCentavos(total, moedaTotal)}
+        </Text>
+      ))}
       <FlatList
         data={contas}
         keyExtractor={(c) => c.id}
@@ -111,7 +132,25 @@ export default function ContasScreen() {
             <Text style={estilos.tipoConta}>Conta · {item.moeda}</Text>
             <Text style={estilos.saldoLabel}>Saldo:</Text>
             <Text style={estilos.saldo}>{formatarCentavos(item.saldoCentavos, item.moeda)}</Text>
-            <Text style={estilos.visualizar}>VISUALIZAR CONTA</Text>
+            {confirmandoId === item.id ? (
+              <View style={estilos.confirmacao}>
+                <Text style={estilos.confirmacaoTexto}>
+                  Desvincular esta conta? Ela sai do app e o saldo deixa de contar nos totais. Nada é apagado no seu banco.
+                </Text>
+                <View style={estilos.confirmacaoBotoes}>
+                  <TouchableOpacity onPress={() => setConfirmandoId(null)}>
+                    <Text style={estilos.cancelar}>Cancelar</Text>
+                  </TouchableOpacity>
+                  <TouchableOpacity onPress={() => desvincular(item.id)}>
+                    <Text style={estilos.desvincularConfirmar}>Desvincular</Text>
+                  </TouchableOpacity>
+                </View>
+              </View>
+            ) : (
+              <TouchableOpacity onPress={() => setConfirmandoId(item.id)}>
+                <Text style={estilos.desvincular}>Desvincular conta</Text>
+              </TouchableOpacity>
+            )}
           </LinearGradient>
         )}
       />
@@ -132,7 +171,13 @@ const estilos = StyleSheet.create({
   tipoConta: { color: Cores.texto, fontSize: 10, fontFamily: Fontes.semibold, marginTop: 4 },
   saldoLabel: { color: Cores.texto, fontSize: 20, fontFamily: Fontes.extrabold, marginTop: 18 },
   saldo: { color: Cores.texto, fontSize: 20, fontFamily: Fontes.extrabold, marginTop: 2 },
-  visualizar: { color: Cores.amareloEscuro, fontSize: 10, fontFamily: Fontes.extrabold, marginTop: 24, textAlign: 'right' },
+  totalMoeda: { color: Cores.textoSuave, fontSize: 13, fontFamily: Fontes.regular, marginBottom: 4 },
+  desvincular: { color: Cores.textoSuave, fontSize: 12, fontFamily: Fontes.regular, marginTop: 24, textAlign: 'right' },
+  confirmacao: { marginTop: 16, backgroundColor: 'rgba(0,0,0,0.35)', borderRadius: 10, padding: 12 },
+  confirmacaoTexto: { color: Cores.texto, fontSize: 13, fontFamily: Fontes.regular },
+  confirmacaoBotoes: { flexDirection: 'row', justifyContent: 'flex-end', gap: 20, marginTop: 12 },
+  cancelar: { color: Cores.textoSuave, fontSize: 14, fontFamily: Fontes.regular },
+  desvincularConfirmar: { color: Cores.perigo, fontSize: 14, fontFamily: Fontes.bold },
   form: { marginTop: 16, backgroundColor: Cores.card, borderRadius: 14, padding: 16, borderWidth: 1, borderColor: Cores.borda },
   secao: { color: Cores.texto, fontSize: 16, fontFamily: Fontes.bold, marginBottom: 12 },
   input: { borderWidth: 1, borderColor: Cores.borda, backgroundColor: Cores.fundo, color: Cores.texto, padding: 12, marginBottom: 12, borderRadius: 10, fontSize: 15, fontFamily: Fontes.regular },

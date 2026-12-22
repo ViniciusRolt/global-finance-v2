@@ -1,5 +1,5 @@
 // Importacoes
-import { Controller, Get, Patch, Post, Body, UseGuards, Request } from '@nestjs/common';
+import { Controller, Delete, Get, Param, Patch, Post, Body, UseGuards, Request } from '@nestjs/common';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';  // Protege as rotas
 import { UsersService } from './users.service';
 
@@ -54,5 +54,12 @@ export class UsersController {
   ) {
     // data = { banco: "Barclays", moeda: "GBP", saldoCentavos: 500000 }
     return this.usersService.linkAccount(req.user.id, data);
+  }
+
+  // ===== DELETE /users/accounts/:id =====
+  // Desvincular uma conta do app (não apaga nada no banco da pessoa).
+  @Delete('accounts/:id')
+  async unlinkAccount(@Request() req: any, @Param('id') id: string) {
+    return this.usersService.unlinkAccount(req.user.id, id);
   }
 }

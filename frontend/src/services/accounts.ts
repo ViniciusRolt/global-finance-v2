@@ -21,3 +21,7 @@ export async function criarConta(dados: {
   const { data } = await api.post<Conta>('/users/accounts', dados);
   return data;
 }
+
+export async function desvincularConta(id: string): Promise<void> {
+  await api.delete(`/users/accounts/${id}`);
+}

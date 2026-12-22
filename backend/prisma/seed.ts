@@ -130,18 +130,23 @@ async function main() {
     await prisma.account.update({ where: { id: contas[chave].id }, data: { saldoCentavos: saldo } });
   }
 
+  // Uma meta vinculada à conta Nubank (BRL): a progressão acompanha o
+  // saldo da conta, como no modelo Open Finance. A outra fica sem vínculo.
   await prisma.goal.createMany({
     data: [
       {
         userId: usuario.id,
         nome: 'Viagem ao Brasil',
+        moeda: 'BRL',
         alvoCentavos: 500000,
         atualCentavos: 180000,
+        contaId: contas.nubank.id,
         prazo: new Date(hoje.getFullYear(), hoje.getMonth() + 4, 1),
       },
       {
         userId: usuario.id,
         nome: 'Reserva de emergência',
+        moeda: 'BRL',
         alvoCentavos: 1000000,
         atualCentavos: 320000,
         prazo: new Date(hoje.getFullYear() + 1, hoje.getMonth(), 1),

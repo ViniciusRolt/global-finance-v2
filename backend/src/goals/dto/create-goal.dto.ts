@@ -1,4 +1,4 @@
-import { IsInt, IsOptional, IsString, Min } from 'class-validator';
+import { IsInt, IsOptional, IsString, Length, Min } from 'class-validator';
 
 export class CreateGoalDto {
   @IsString()
@@ -8,6 +8,19 @@ export class CreateGoalDto {
   @IsInt()
   @Min(1)
   alvoCentavos!: number;
+
+  /** Moeda da meta (ISO 4217). Padrão: BRL. Se houver conta vinculada,
+   *  precisa ser a mesma moeda da conta. */
+  @IsOptional()
+  @IsString()
+  @Length(3, 3)
+  moeda?: string;
+
+  /** Conta/caixinha vinculada via Open Finance (opcional). Com vínculo,
+   *  a progressão da meta acompanha o saldo dessa conta. */
+  @IsOptional()
+  @IsString()
+  contaId?: string;
 
   @IsOptional()
   @IsString()

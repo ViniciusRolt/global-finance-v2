@@ -40,6 +40,7 @@ model Account {
 
   usuario    User          @relation(fields: [userId], references: [id], onDelete: Cascade)
   transacoes Transaction[]
+  metas      Goal[]
 
   @@index([userId])
   @@map("accounts")
@@ -97,18 +98,27 @@ model CategoryRule {
   @@map("category_rules")
 }
 
+// Meta vinculada via Open Finance: quando `contaId` está preenchido, a
+// progressão acompanha o saldo da conta/caixinha vinculada (leitura via
+// agregador — o app não move dinheiro nem cria caixinha; a pessoa aplica
+// no banco e a sincronização atualiza). Sem vínculo, vale `atualCentavos`.
+// Desvincular a conta não apaga a meta: contaId vira null (SetNull).
 model Goal {
   id            String    @id @default(cuid())
   userId        String
   nome          String
+  moeda         String    @default("BRL") // ISO 4217, igual à moeda da conta vinculada
   alvoCentavos  Int
   atualCentavos Int       @default(0)
+  contaId       String?
   prazo         DateTime?
   criadoEm      DateTime  @default(now())
   atualizadoEm  DateTime  @updatedAt
 
-  usuario User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  usuario User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  conta   Account? @relation(fields: [contaId], references: [id], onDelete: SetNull)
 
   @@index([userId])
+  @@index([contaId])
   @@map("goals")
 }

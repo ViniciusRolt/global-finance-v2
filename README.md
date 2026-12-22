@@ -33,7 +33,10 @@ O workflow sozinho não ativa o Pages — sem esse passo, o link dá 404.
 - **Contas** em várias moedas (BRL, GBP, USD, EUR). O saldo de cada conta
   é guardado em **centavos** (inteiro), nunca em `float` — dinheiro em
   ponto flutuante arredonda errado, e arredondar dinheiro errado é o tipo
-  de bug que ninguém perdoa.
+  de bug que ninguém perdoa. Dá para **desvincular** uma conta na tela de
+  Contas: ela sai do app e o saldo deixa de contar nos totais (as
+  transações dela saem junto, pelo cascade do banco). Nada é apagado no
+  banco da pessoa — é só o vínculo aqui.
 - **Transações** com criação manual, listagem por categoria e resumo do
   mês. A categoria pode ser corrigida na tela, e a correção vira uma
   **regra**: da próxima vez que aparecer um "IFOOD" ou "UBER", o app já
@@ -46,9 +49,13 @@ O workflow sozinho não ativa o Pages — sem esse passo, o link dá 404.
   guardadas em *micro-unidades* (taxa × 1.000.000, inteiro), pelo mesmo
   motivo dos centavos — e uma linha por par de moedas por data de
   cotação, sem duplicar o histórico a cada chamada.
-- **Metas**: nome, valor alvo em centavos, quanto já foi guardado e prazo.
-  Simples de propósito — é o mínimo que o produto precisa para a
-  validação.
+- **Metas vinculadas via Open Finance**: nome, valor alvo em centavos,
+  moeda, prazo e a conta/caixinha vinculada. A progressão acompanha o
+  saldo da conta vinculada — a pessoa aplica no banco e, na
+  sincronização, a meta atualiza sozinha. O Open Finance via agregador é
+  só leitura: o app não move dinheiro nem cria caixinha, e por isso não
+  existe botão de "adicionar valor" na meta. Desvincular a conta não
+  apaga a meta; ela só passa a mostrar "Sem conta vinculada".
 - **Dashboard** com saldo por moeda (sem somar BRL com GBP — isso seria
   mentir), transações recentes e gastos por categoria no mês.
 

@@ -521,7 +521,7 @@ export default function OverviewScreen() {
                       <Text style={estilos.metaPrazo}>{formatarMesAno(meta.prazo)}</Text>
                     </View>
                     <Text style={estilos.metaValores}>
-                      {formatarCentavos(meta.atualCentavos, moeda)} / {formatarCentavos(meta.alvoCentavos, moeda)}
+                      {formatarCentavos(meta.atualCentavos, meta.moeda)} / {formatarCentavos(meta.alvoCentavos, meta.moeda)}
                     </Text>
                     <View style={estilos.barraFundo}>
                       <View style={[estilos.barraPreenchida, { width: `${Math.round(progresso * 100)}%` }]} />

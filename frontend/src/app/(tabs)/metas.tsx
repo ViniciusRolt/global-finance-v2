@@ -3,22 +3,32 @@ import { ActivityIndicator, FlatList, StyleSheet, Text, TextInput, TouchableOpac
 import { useFocusEffect } from 'expo-router';
 import { Cores, Fontes } from '@/constants/cores';
 import { formatarCentavos, reaisParaCentavos } from '@/lib/formatar';
-import { aportar, criarMeta, listarMetas, removerMeta, type Meta } from '@/services/goals';
+import { listarContas, type Conta } from '@/services/accounts';
+import { criarMeta, listarMetas, removerMeta, type Meta } from '@/services/goals';
 
+const MOEDAS = ['BRL', 'GBP', 'USD'];
+
+// Metas vinculadas via Open Finance: card limpo, só o necessário.
+// A progressão acompanha o saldo da conta vinculada — não há botão de
+// adicionar valor, porque o app não move dinheiro; a pessoa aplica no
+// banco e a sincronização atualiza.
 export default function MetasScreen() {
   const [metas, setMetas] = useState<Meta[]>([]);
+  const [contas, setContas] = useState<Conta[]>([]);
   const [carregando, setCarregando] = useState(true);
   const [erro, setErro] = useState('');
-  const [ok, setOk] = useState('');
+  const [formAberto, setFormAberto] = useState(false);
   const [nome, setNome] = useState('');
   const [alvo, setAlvo] = useState('');
+  const [moeda, setMoeda] = useState('BRL');
+  const [contaId, setContaId] = useState<string | null>(null);
   const [prazo, setPrazo] = useState('');
-  const [aporteValor, setAporteValor] = useState('');
-  const [aporteId, setAporteId] = useState<string | null>(null);
 
   const carregar = useCallback(async () => {
     try {
-      setMetas(await listarMetas());
+      const [listaMetas, listaContas] = await Promise.all([listarMetas(), listarContas()]);
+      setMetas(listaMetas);
+      setContas(listaContas);
       setErro('');
     } catch {
       setErro('Não foi possível carregar as metas');
@@ -33,32 +43,27 @@ export default function MetasScreen() {
     }, [carregar]),
   );
 
+  const contasDaMoeda = contas.filter((c) => c.moeda === moeda);
+
   async function criar() {
     if (!nome.trim() || !alvo.trim()) return setErro('Informe o nome e o valor alvo');
     setErro('');
-    setOk('');
     try {
-      await criarMeta({ nome: nome.trim(), alvoCentavos: reaisParaCentavos(alvo), prazo: prazo.trim() || undefined });
+      await criarMeta({
+        nome: nome.trim(),
+        alvoCentavos: reaisParaCentavos(alvo),
+        moeda,
+        contaId: contaId ?? undefined,
+        prazo: prazo.trim() || undefined,
+      });
       setNome('');
       setAlvo('');
       setPrazo('');
-      setOk('Meta criada');
+      setContaId(null);
+      setFormAberto(false);
       await carregar();
     } catch {
       setErro('Não foi possível criar a meta');
-    }
-  }
-
-  async function fazerAporte(id: string) {
-    if (!aporteValor.trim()) return setErro('Informe o valor do aporte');
-    try {
-      await aportar(id, reaisParaCentavos(aporteValor));
-      setAporteValor('');
-      setAporteId(null);
-      setOk('Aporte registrado');
-      await carregar();
-    } catch {
-      setErro('Não foi possível registrar o aporte');
     }
   }
 
@@ -70,89 +75,79 @@ export default function MetasScreen() {
     );
   }
 
-  const ativas = metas.filter((m) => (m.progresso ?? 0) < 100);
-  const concluidas = metas.filter((m) => (m.progresso ?? 0) >= 100);
-  const totalReservado = metas.reduce((s, m) => s + m.atualCentavos, 0);
-
   return (
     <View style={estilos.container}>
-      <Text style={estilos.titulo}>Suas metas</Text>
-      <Text style={estilos.subtitulo}>acompanhe seu progresso financeiro</Text>
-
-      <View style={estilos.estatisticas}>
-        <View style={estilos.estatistica}>
-          <Text style={estilos.estatisticaValor}>{ativas.length}</Text>
-          <Text style={estilos.estatisticaRotulo}>Metas ativas</Text>
-        </View>
-        <View style={estilos.estatistica}>
-          <Text style={[estilos.estatisticaValor, { color: Cores.destaque }]}>{concluidas.length}</Text>
-          <Text style={estilos.estatisticaRotulo}>Metas concluídas</Text>
-        </View>
-        <View style={estilos.estatistica}>
-          <Text style={estilos.estatisticaValor}>{formatarCentavos(totalReservado)}</Text>
-          <Text style={estilos.estatisticaRotulo}>Total reservado</Text>
-        </View>
-      </View>
-
+      <Text style={estilos.titulo}>Metas</Text>
       {erro ? <Text style={estilos.erro}>{erro}</Text> : null}
-      {ok ? <Text style={estilos.ok}>{ok}</Text> : null}
+
       <FlatList
         data={metas}
         keyExtractor={(m) => m.id}
-        ListEmptyComponent={<Text style={estilos.vazio}>Nenhuma meta ainda — crie a primeira abaixo</Text>}
+        ListEmptyComponent={<Text style={estilos.vazio}>Nenhuma meta ainda</Text>}
         ListFooterComponent={
-          <View style={estilos.form}>
-            <Text style={estilos.secao}>Nova meta</Text>
-            <TextInput style={estilos.input} placeholder="Nome (ex.: Reserva de emergência)" placeholderTextColor={Cores.textoSecundario} value={nome} onChangeText={setNome} />
-            <TextInput style={estilos.input} placeholder="Valor alvo (ex.: 5000,00)" placeholderTextColor={Cores.textoSecundario} value={alvo} onChangeText={setAlvo} keyboardType="decimal-pad" />
-            <TextInput style={estilos.input} placeholder="Prazo (opcional, ex.: 2027-06-30)" placeholderTextColor={Cores.textoSecundario} value={prazo} onChangeText={setPrazo} />
-            <TouchableOpacity style={estilos.botao} onPress={criar}>
-              <Text style={estilos.botaoTexto}>Criar meta</Text>
+          formAberto ? (
+            <View style={estilos.form}>
+              <TextInput style={estilos.input} placeholder="Nome (ex.: Reserva de emergência)" placeholderTextColor={Cores.textoSecundario} value={nome} onChangeText={setNome} />
+              <TextInput style={estilos.input} placeholder="Valor alvo (ex.: 5000,00)" placeholderTextColor={Cores.textoSecundario} value={alvo} onChangeText={setAlvo} keyboardType="decimal-pad" />
+              <View style={estilos.chips}>
+                {MOEDAS.map((m) => (
+                  <TouchableOpacity
+                    key={m}
+                    onPress={() => {
+                      setMoeda(m);
+                      setContaId(null);
+                    }}
+                    style={[estilos.chip, moeda === m && estilos.chipAtivo]}>
+                    <Text style={[estilos.chipTexto, moeda === m && { color: '#0A0A0F' }]}>{m}</Text>
+                  </TouchableOpacity>
+                ))}
+              </View>
+              {contasDaMoeda.length > 0 ? (
+                <View style={estilos.chips}>
+                  {contasDaMoeda.map((c) => (
+                    <TouchableOpacity
+                      key={c.id}
+                      onPress={() => setContaId(contaId === c.id ? null : c.id)}
+                      style={[estilos.chip, contaId === c.id && estilos.chipAtivo]}>
+                      <Text style={[estilos.chipTexto, contaId === c.id && { color: '#0A0A0F' }]}>{c.banco}</Text>
+                    </TouchableOpacity>
+                  ))}
+                </View>
+              ) : (
+                <Text style={estilos.legenda}>Sem conta em {moeda} para vincular</Text>
+              )}
+              <TextInput style={estilos.input} placeholder="Prazo (opcional, ex.: 2027-06-30)" placeholderTextColor={Cores.textoSecundario} value={prazo} onChangeText={setPrazo} />
+              <TouchableOpacity style={estilos.botao} onPress={criar}>
+                <Text style={estilos.botaoTexto}>Criar meta</Text>
+              </TouchableOpacity>
+              <TouchableOpacity onPress={() => setFormAberto(false)}>
+                <Text style={estilos.cancelar}>Cancelar</Text>
+              </TouchableOpacity>
+            </View>
+          ) : (
+            <TouchableOpacity style={estilos.botao} onPress={() => setFormAberto(true)}>
+              <Text style={estilos.botaoTexto}>+ Nova meta</Text>
             </TouchableOpacity>
-          </View>
+          )
         }
-        renderItem={({ item, index }) => (
+        renderItem={({ item }) => (
           <View style={estilos.meta}>
             <View style={estilos.metaTopo}>
-              <View style={[estilos.metaIcone, { backgroundColor: ['#334059', '#264D40', '#581313', '#6F5317'][index % 4] }]} />
-              <View style={{ flex: 1 }}>
-                <Text style={estilos.nome}>{item.nome}</Text>
-                <Text style={estilos.legenda}>
-                  {item.prazo ? `até ${new Date(item.prazo).toLocaleDateString('pt-BR')}` : 'sem prazo'}
-                </Text>
-              </View>
-              <View style={{ alignItems: 'flex-end' }}>
-                <Text style={estilos.metaAtual}>{formatarCentavos(item.atualCentavos)}</Text>
-                <Text style={estilos.legenda}>de {formatarCentavos(item.alvoCentavos)}</Text>
-              </View>
+              <Text style={estilos.nome}>{item.nome}</Text>
+              <Text style={estilos.percentual}>{item.progresso ?? 0}%</Text>
             </View>
             <View style={estilos.barraFundo}>
               <View style={[estilos.barra, { width: `${item.progresso ?? 0}%` }]} />
             </View>
-            <Text style={estilos.percentual}>{item.progresso ?? 0}%</Text>
-            <Text style={estilos.legenda}>
-              faltam {formatarCentavos(item.faltamCentavos ?? 0)}
+            <Text style={estilos.valores}>
+              {formatarCentavos(item.atualCentavos, item.moeda)} de {formatarCentavos(item.alvoCentavos, item.moeda)}
             </Text>
-            <View style={estilos.metaAcoes}>
-              {aporteId === item.id ? (
-                <View style={{ flex: 1 }}>
-                  <TextInput
-                    style={estilos.input}
-                    placeholder="Valor do aporte (ex.: 100,00)"
-                    placeholderTextColor={Cores.textoSecundario}
-                    value={aporteValor}
-                    onChangeText={setAporteValor}
-                    keyboardType="decimal-pad"
-                  />
-                  <TouchableOpacity style={estilos.botao} onPress={() => fazerAporte(item.id)}>
-                    <Text style={estilos.botaoTexto}>Confirmar aporte</Text>
-                  </TouchableOpacity>
-                </View>
-              ) : (
-                <TouchableOpacity style={[estilos.botao, { flex: 1 }]} onPress={() => setAporteId(item.id)}>
-                  <Text style={estilos.botaoTexto}>Aportar</Text>
-                </TouchableOpacity>
-              )}
+            <View style={estilos.metaRodape}>
+              <Text style={estilos.legenda}>
+                {item.contaVinculada
+                  ? `${item.contaVinculada.banco} · Atualizado via Open Finance`
+                  : 'Sem conta vinculada'}
+              </Text>
               <TouchableOpacity
                 onPress={async () => {
                   await removerMeta(item.id);
@@ -171,29 +166,26 @@ export default function MetasScreen() {
 const estilos = StyleSheet.create({
   container: { flex: 1, backgroundColor: Cores.fundo, padding: 20 },
   centro: { flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: Cores.fundo },
-  titulo: { color: Cores.texto, fontSize: 24, fontFamily: Fontes.bold, marginTop: 24, marginBottom: 4 },
-  subtitulo: { color: Cores.textoSuave, fontSize: 13, fontFamily: Fontes.regular, marginBottom: 16 },
-  estatisticas: { flexDirection: 'row', gap: 8, marginBottom: 16 },
-  estatistica: { flex: 1, backgroundColor: Cores.cardAlt, borderRadius: 8, padding: 14, alignItems: 'center' },
-  estatisticaValor: { color: Cores.texto, fontSize: 18, fontFamily: Fontes.semibold },
-  estatisticaRotulo: { color: Cores.textoSecundario, fontSize: 12, fontFamily: Fontes.regular, marginTop: 4, textAlign: 'center' },
+  titulo: { color: Cores.texto, fontSize: 24, fontFamily: Fontes.bold, marginTop: 24, marginBottom: 16 },
   erro: { color: Cores.perigo, marginBottom: 12, fontFamily: Fontes.regular },
-  ok: { color: Cores.destaque, marginBottom: 12, fontFamily: Fontes.regular },
   vazio: { color: Cores.textoSecundario, textAlign: 'center', paddingVertical: 24, fontFamily: Fontes.regular },
   meta: { backgroundColor: Cores.card, borderRadius: 14, padding: 18, marginBottom: 12 },
-  metaTopo: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  metaIcone: { width: 52, height: 52, borderRadius: 8 },
-  metaAtual: { color: Cores.texto, fontSize: 15, fontFamily: Fontes.semibold },
-  nome: { color: Cores.texto, fontSize: 15, fontFamily: Fontes.semibold },
-  remover: { color: Cores.perigo, fontSize: 13, fontFamily: Fontes.regular, alignSelf: 'center' },
-  barraFundo: { height: 4, backgroundColor: Cores.bordaClara, borderRadius: 2, marginTop: 14, overflow: 'hidden' },
-  barra: { height: 4, backgroundColor: Cores.destaque, borderRadius: 2 },
-  percentual: { color: Cores.destaque, fontSize: 12, fontFamily: Fontes.semibold, marginTop: 6 },
-  legenda: { color: Cores.textoSecundario, fontSize: 12, marginTop: 4, fontFamily: Fontes.regular },
-  metaAcoes: { flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: 14 },
-  form: { marginTop: 16, backgroundColor: Cores.card, borderRadius: 14, padding: 16 },
-  secao: { color: Cores.texto, fontSize: 16, fontFamily: Fontes.bold, marginBottom: 12 },
+  metaTopo: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  nome: { color: Cores.texto, fontSize: 16, fontFamily: Fontes.semibold, flex: 1 },
+  percentual: { color: Cores.destaque, fontSize: 20, fontFamily: Fontes.bold },
+  barraFundo: { height: 6, backgroundColor: Cores.bordaClara, borderRadius: 3, marginTop: 12, overflow: 'hidden' },
+  barra: { height: 6, backgroundColor: Cores.destaque, borderRadius: 3 },
+  valores: { color: Cores.texto, fontSize: 14, fontFamily: Fontes.regular, marginTop: 10 },
+  metaRodape: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 6 },
+  legenda: { color: Cores.textoSecundario, fontSize: 12, fontFamily: Fontes.regular },
+  remover: { color: Cores.perigo, fontSize: 12, fontFamily: Fontes.regular },
+  form: { marginTop: 4, backgroundColor: Cores.card, borderRadius: 14, padding: 16 },
   input: { borderWidth: 1, borderColor: Cores.borda, backgroundColor: Cores.fundo, color: Cores.texto, padding: 12, marginBottom: 12, borderRadius: 10, fontSize: 15, fontFamily: Fontes.regular },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', marginBottom: 12 },
+  chip: { paddingHorizontal: 12, paddingVertical: 6, borderRadius: 8, backgroundColor: Cores.chip, borderWidth: 1, borderColor: Cores.borda, marginRight: 8, marginBottom: 8 },
+  chipAtivo: { backgroundColor: Cores.destaque, borderColor: Cores.destaque },
+  chipTexto: { color: Cores.texto, fontSize: 13, fontFamily: Fontes.regular },
   botao: { backgroundColor: Cores.destaque, padding: 14, borderRadius: 8, alignItems: 'center' },
   botaoTexto: { color: '#0A0A0F', fontFamily: Fontes.bold, fontSize: 15 },
+  cancelar: { color: Cores.textoSecundario, textAlign: 'center', marginTop: 12, fontFamily: Fontes.regular },
 });

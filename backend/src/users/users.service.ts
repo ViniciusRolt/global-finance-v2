@@ -86,6 +86,19 @@ export class UsersService {
     });
   }
 
+  // Desvincular conta: remove o vínculo no app (e as transações dela,
+  // pelo cascade do schema). Metas vinculadas a ela NÃO são apagadas —
+  // contaId vira null (SetNull) e elas mostram "Sem conta vinculada".
+  // Nada é apagado no banco da pessoa; é só o vínculo aqui.
+  async unlinkAccount(userId: string, id: string) {
+    const conta = await this.prisma.account.findUnique({ where: { id } });
+    if (!conta || conta.userId !== userId) {
+      throw new NotFoundException('Conta não encontrada');
+    }
+    await this.prisma.account.delete({ where: { id } });
+    return { desvinculada: true };
+  }
+
   async getAccounts(userId: string) {
     return this.prisma.account.findMany({
       where: { userId },

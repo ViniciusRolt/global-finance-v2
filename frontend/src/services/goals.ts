@@ -3,8 +3,11 @@ import api from './api';
 export interface Meta {
   id: string;
   nome: string;
+  moeda: string;
   alvoCentavos: number;
   atualCentavos: number;
+  contaId: string | null;
+  contaVinculada: { id: string; banco: string; moeda: string; saldoCentavos: number } | null;
   prazo: string | null;
   progresso?: number;
   faltamCentavos?: number;
@@ -15,13 +18,14 @@ export async function listarMetas(): Promise<Meta[]> {
   return data;
 }
 
-export async function criarMeta(dados: { nome: string; alvoCentavos: number; prazo?: string }): Promise<Meta> {
+export async function criarMeta(dados: {
+  nome: string;
+  alvoCentavos: number;
+  moeda?: string;
+  contaId?: string;
+  prazo?: string;
+}): Promise<Meta> {
   const { data } = await api.post<Meta>('/goals', dados);
-  return data;
-}
-
-export async function aportar(id: string, valorCentavos: number): Promise<Meta> {
-  const { data } = await api.post<Meta>(`/goals/${id}/aporte`, { valorCentavos });
   return data;
 }
 
