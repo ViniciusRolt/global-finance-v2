@@ -43,7 +43,9 @@ O workflow sozinho não ativa o Pages — sem esse passo, o link dá 404.
   conta + data + valor + descrição) e categoriza automaticamente.
 - **Conversor de moedas** usando a API pública do Frankfurter, com a
   última taxa salva no banco para quando estiver sem internet. Taxas são
-  guardadas em *basis points* (inteiro), pelo mesmo motivo dos centavos.
+  guardadas em *micro-unidades* (taxa × 1.000.000, inteiro), pelo mesmo
+  motivo dos centavos — e uma linha por par de moedas por data de
+  cotação, sem duplicar o histórico a cada chamada.
 - **Metas**: nome, valor alvo em centavos, quanto já foi guardado e prazo.
   Simples de propósito — é o mínimo que o produto precisa para a
   validação.

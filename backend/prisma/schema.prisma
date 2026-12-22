@@ -1,7 +1,7 @@
 // Global Finance — schema Prisma
 // Regra da casa: dinheiro SEMPRE em centavos (Int), nunca Float.
 // - saldoCentavos / valorCentavos: centavos da moeda da conta (ex.: 1050 = R$ 10,50)
-// - taxaBasisPoints: taxa de câmbio × 10.000 (ex.: 1 BRL = 0,1423 GBP -> 1423)
+// - taxaMicroUnidades: taxa de câmbio × 1.000.000 (ex.: 1 BRL = 0,13452 GBP -> 134520)
 // A conversão Float -> Int está na migration 20261206_money_cents.
 
 generator client {
@@ -46,13 +46,14 @@ model Account {
 }
 
 model ExchangeRate {
-  id              String   @id @default(cuid())
-  data            DateTime @default(now())
-  moedaBase       String
-  moedaAlvo       String
-  taxaBasisPoints Int // taxa × 10.000
-  criadoEm        DateTime @default(now())
+  id                String   @id @default(cuid())
+  data              DateTime @default(now()) // data da cotação (Frankfurter), não da chamada
+  moedaBase         String
+  moedaAlvo         String
+  taxaMicroUnidades Int // taxa × 1.000.000
+  criadoEm          DateTime @default(now())
 
+  @@unique([moedaBase, moedaAlvo, data])
   @@index([data])
   @@index([moedaBase, moedaAlvo])
   @@map("exchange_rates")

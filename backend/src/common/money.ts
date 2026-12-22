@@ -29,14 +29,14 @@ export function formatarCentavos(centavos: number, moeda = 'BRL'): string {
   return `${simbolos[moeda] ?? `${moeda} `}${texto}`;
 }
 
-/** Taxa decimal (0,1423) -> basis points (1423). */
-export function taxaParaBasisPoints(taxa: number): number {
-  return Math.round(taxa * 10000);
+/** Taxa decimal (0,13452) -> micro-unidades (134520), sem truncar a 5ª casa. */
+export function taxaParaMicroUnidades(taxa: number): number {
+  return Math.round(taxa * 1000000);
 }
 
-/** Basis points (1423) -> taxa decimal (0,1423). */
-export function basisPointsParaTaxa(basisPoints: number): number {
-  return basisPoints / 10000;
+/** Micro-unidades (134520) -> taxa decimal (0,13452). */
+export function microUnidadesParaTaxa(microUnidades: number): number {
+  return microUnidades / 1000000;
 }
 
 /** Converte centavos entre moedas com uma taxa decimal. Arredonda para o centavo. */
