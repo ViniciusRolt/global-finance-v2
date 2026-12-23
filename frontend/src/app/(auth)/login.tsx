@@ -1,11 +1,11 @@
 // Tela de login — E-mail + Senha, no visual do Figma (fundo #0F1217,
 // cartões #1A1C21, destaque menta #21D499, Inter).
 //
-// O login vai sempre pela API real (/auth/login, JWT). Além do login
-// normal, há um botão "Entrar com a conta de demonstração": ele tenta
-// entrar com a conta demo e, se ela ainda não existir no banco, cria
-// ela via /auth/register e entra em seguida. A conta demo só tem dados
-// fictícios — ver src/constants/demo.ts.
+// O login vai sempre pela API real (/auth/login, JWT). O botão
+// "Preencher conta demo" só preenche e-mail e senha da conta de
+// demonstração — a pessoa toca em "Entrar" depois. Se o e-mail ainda
+// não foi confirmado, a tela leva à confirmação; se a verificação em
+// duas etapas estiver ativada, pede o código do autenticador.
 import { useState } from 'react';
 import {
   KeyboardAvoidingView,
@@ -16,20 +16,23 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
-import { Link } from 'expo-router';
+import { Link, useRouter } from 'expo-router';
 import { useAuth } from '@/context/auth-context';
 import { Cores, Fontes } from '@/constants/cores';
-import { DEMO_EMAIL, DEMO_NOME, DEMO_SENHA } from '@/constants/demo';
+import { DEMO_EMAIL, DEMO_SENHA } from '@/constants/demo';
+import { AuthError } from '@/services/auth';
 
 const EMAIL_VALIDO = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 export default function LoginScreen() {
-  const { entrar, cadastrar } = useAuth();
+  const { entrar } = useAuth();
+  const router = useRouter();
   const [email, setEmail] = useState('');
   const [senha, setSenha] = useState('');
   const [mostrarSenha, setMostrarSenha] = useState(false);
   const [carregando, setCarregando] = useState(false);
-  const [carregandoDemo, setCarregandoDemo] = useState(false);
+  const [codigoTotp, setCodigoTotp] = useState('');
+  const [pedirTotp, setPedirTotp] = useState(false);
   const [erro, setErro] = useState('');
 
   function validar(): string | null {
@@ -45,39 +48,46 @@ export default function LoginScreen() {
       setErro(problema);
       return;
     }
+    if (pedirTotp && !/^\d{6}$/.test(codigoTotp)) {
+      setErro('Digite o código de 6 dígitos do aplicativo autenticador');
+      return;
+    }
     setErro('');
     setCarregando(true);
     try {
-      await entrar({ email: email.trim().toLowerCase(), senha });
+      await entrar({
+        email: email.trim().toLowerCase(),
+        senha,
+        codigoTotp: pedirTotp ? codigoTotp : undefined,
+      });
       // a proteção de rota leva para o dashboard sozinha
     } catch (error: any) {
+      if (error instanceof AuthError && error.code === 'EMAIL_NAO_VERIFICADO') {
+        router.push({
+          pathname: '/confirmar-email',
+          params: { email: email.trim().toLowerCase() },
+        } as never);
+        return;
+      }
+      if (error instanceof AuthError && error.code === 'TOTP_NECESSARIO') {
+        setPedirTotp(true);
+        setErro('Digite o código do aplicativo autenticador para concluir o login.');
+        return;
+      }
       setErro(error.message ?? 'Não foi possível entrar');
     } finally {
       setCarregando(false);
     }
   };
 
-  // Demonstração: entra com a conta demo; se ela não existir ainda,
-  // cria via cadastro e entra em seguida. Funciona contra a API real.
-  const handleDemo = async () => {
+  // Demonstração: só preenche os campos, sem entrar sozinho.
+  const preencherDemo = () => {
+    setEmail(DEMO_EMAIL);
+    setSenha(DEMO_SENHA);
     setErro('');
-    setCarregandoDemo(true);
-    try {
-      await entrar({ email: DEMO_EMAIL, senha: DEMO_SENHA });
-    } catch {
-      try {
-        await cadastrar({ nome: DEMO_NOME, email: DEMO_EMAIL, senha: DEMO_SENHA });
-      } catch (error: any) {
-        setErro(
-          'Não foi possível entrar com a conta de demonstração. Verifique se a API está rodando e tente de novo.',
-        );
-      }
-    } finally {
-      setCarregandoDemo(false);
-    }
   };
 
-  const ocupado = carregando || carregandoDemo;
+  const ocupado = carregando;
 
   return (
     <KeyboardAvoidingView style={estilos.container} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
@@ -133,6 +143,28 @@ export default function LoginScreen() {
           </TouchableOpacity>
         </View>
 
+        {pedirTotp ? (
+          <>
+            <Text style={estilos.rotulo}>Código do autenticador</Text>
+            <TextInput
+              style={estilos.input}
+              placeholder="000000"
+              placeholderTextColor={Cores.textoSecundario}
+              value={codigoTotp}
+              onChangeText={(t) => {
+                setCodigoTotp(t.replace(/\D/g, '').slice(0, 6));
+                setErro('');
+              }}
+              keyboardType="number-pad"
+              autoComplete="one-time-code"
+              textContentType="oneTimeCode"
+              editable={!ocupado}
+              onSubmitEditing={handleLogin}
+              accessibilityLabel="Código do autenticador"
+            />
+          </>
+        ) : null}
+
         {erro ? (
           <View style={estilos.caixaErro}>
             <Text style={estilos.erro}>{erro}</Text>
@@ -154,10 +186,10 @@ export default function LoginScreen() {
 
         <TouchableOpacity
           style={[estilos.botaoDemo, ocupado && estilos.botaoDesativado]}
-          onPress={handleDemo}
+          onPress={preencherDemo}
           disabled={ocupado}>
           <Text style={estilos.botaoDemoTexto}>
-            {carregandoDemo ? 'Entrando na demonstração...' : 'Entrar com a conta de demonstração'}
+            Preencher conta demo
           </Text>
         </TouchableOpacity>
         <Text style={estilos.demoLegenda}>

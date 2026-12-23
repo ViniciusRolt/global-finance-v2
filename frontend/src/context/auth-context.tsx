@@ -1,12 +1,20 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
-import authService, { LoginCredentials, RegisterCredentials, Usuario } from '@/services/auth';
+import authService, {
+  CadastroResponse,
+  LoginCredentials,
+  RegisterCredentials,
+  Usuario,
+} from '@/services/auth';
 import { registrarAoNaoAutorizado } from '@/services/api';
 
 interface AuthContextData {
   usuario: Usuario | null;
   carregando: boolean;
   entrar: (dados: LoginCredentials) => Promise<void>;
-  cadastrar: (dados: RegisterCredentials) => Promise<void>;
+  // Cadastro não entra direto: devolve o pedido de confirmação de
+  // e-mail para a tela levar ao código de 6 dígitos.
+  cadastrar: (dados: RegisterCredentials) => Promise<CadastroResponse>;
+  confirmarEmail: (email: string, codigo: string) => Promise<void>;
   sair: () => Promise<void>;
 }
 
@@ -32,7 +40,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const cadastrar = useCallback(async (dados: RegisterCredentials) => {
-    const resposta = await authService.register(dados);
+    return authService.register(dados);
+  }, []);
+
+  const confirmarEmail = useCallback(async (email: string, codigo: string) => {
+    const resposta = await authService.confirmarEmail(email, codigo);
     setUsuario(resposta.usuario);
   }, []);
 
@@ -42,8 +54,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const valor = useMemo(
-    () => ({ usuario, carregando, entrar, cadastrar, sair }),
-    [usuario, carregando, entrar, cadastrar, sair]
+    () => ({ usuario, carregando, entrar, cadastrar, confirmarEmail, sair }),
+    [usuario, carregando, entrar, cadastrar, confirmarEmail, sair],
   );
 
   return <AuthContext.Provider value={valor}>{children}</AuthContext.Provider>;

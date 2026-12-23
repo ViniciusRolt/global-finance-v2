@@ -30,6 +30,22 @@ O workflow sozinho não ativa o Pages — sem esse passo, o link dá 404.
 - **Cadastro e login** com JWT e senha com hash (bcrypt). Rotas de
   transações e contas exigem token e só enxergam os dados do usuário
   logado.
+- **Segurança da conta**: o cadastro pede **confirmação de e-mail**
+  com código de 6 dígitos (só o hash fica no banco, expira em 15
+  minutos, com limite de tentativas e de reenvio a cada 60s); login
+  de e-mail não confirmado é recusado e leva à tela de confirmação.
+  Depois de entrar, o app **sugere ativar a verificação em duas
+  etapas pelo Google Authenticator** (TOTP, sem SMS): card discreto e
+  dispensável na Visão geral, ativação em Configurações > Segurança
+  com QR code ou chave manual, e o login passa a pedir o código do
+  autenticador. Desativar exige senha ou código válido. Tentativas
+  erradas seguidas de login bloqueiam a conta por 15 minutos.
+  O envio do código é por **SMTP** (`SMTP_HOST`, `SMTP_PORT`,
+  `SMTP_USER`, `SMTP_PASS`, `MAIL_FROM` no `backend/.env`); sem SMTP,
+  nenhum e-mail sai — em desenvolvimento o código aparece no log do
+  servidor só para teste local, e em produção é obrigatório configurar
+  um SMTP real antes de abrir para usuários. Usuários antigos e a
+  conta demo do seed já nascem com e-mail verificado.
 - **Contas** em várias moedas (BRL, GBP, USD, EUR). O saldo de cada conta
   é guardado em **centavos** (inteiro), nunca em `float` — dinheiro em
   ponto flutuante arredonda errado, e arredondar dinheiro errado é o tipo
@@ -157,7 +173,11 @@ Passo a passo:
    - `NODE_ENV=production`;
    - `JWT_SECRET` — gere um valor aleatório na hora (nunca no código);
    - `JWT_EXPIRATION=7d`;
-   - `FRONTEND_URL` — origem exata da prévia web, para fechar o CORS.
+   - `FRONTEND_URL` — origem exata da prévia web, para fechar o CORS;
+   - `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `MAIL_FROM` —
+     envio do código de confirmação de e-mail no cadastro. Sem SMTP,
+     cadastro novo não recebe código (a conta demo do seed já nasce
+     verificada).
    A porta vem de `PORT`, que a Railway injeta e a API já lê.
 5. Gere um domínio público para o serviço da API (Settings → Networking).
 6. Rode o seed **uma vez** para criar a conta de demonstração com dados
@@ -176,7 +196,7 @@ global-finance-v2/
 ├── backend/            # NestJS + Prisma + PostgreSQL
 │   ├── prisma/         # schema + migrations (dinheiro em centavos)
 │   └── src/
-│       ├── auth/       # JWT + bcrypt
+│       ├── auth/       # JWT + bcrypt, confirmação de e-mail, 2FA (TOTP)
 │       ├── users/      # perfil, contas, dashboard
 │       ├── transactions/ # CRUD, resumo, importação CSV
 │       ├── categories/ # regras de categorização

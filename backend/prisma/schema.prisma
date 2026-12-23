@@ -25,6 +25,23 @@ model User {
   // (ex.: "2026-12"); zera ao virar o mês. Plus não usa o contador.
   conselheiroPerguntasMes Int     @default(0)
   conselheiroMesRef       String?
+  // Segurança (2026-12-23): confirmação de e-mail por código de 6
+  // dígitos (só o hash fica no banco) e verificação em duas etapas
+  // por aplicativo autenticador (TOTP, ex.: Google Authenticator).
+  // Sem SMS. Usuários antigos e o demo do seed nascem verificados.
+  emailVerificadoEm            DateTime?
+  codigoVerificacaoHash        String?
+  codigoVerificacaoExpiraEm    DateTime?
+  codigoVerificacaoTentativas  Int       @default(0)
+  codigoVerificacaoEnviadoEm   DateTime?
+  // Segredo TOTP ativo e o pendente (só vira ativo após confirmar um
+  // código válido). Nunca retornados em respostas depois de ativado.
+  totpSecret                   String?
+  totpPendenteSecret           String?
+  totpAtivadoEm                DateTime?
+  // Bloqueio temporário por tentativas erradas de login.
+  loginTentativas              Int       @default(0)
+  loginBloqueadoAte            DateTime?
   criadoEm     DateTime @default(now())
   atualizadoEm DateTime @updatedAt
 

@@ -1,10 +1,9 @@
 // Conta de demonstração — SOMENTE PARA TESTE.
 //
-// O botão "Entrar com a conta de demonstração" da tela de login usa
-// estas credenciais contra a API real (/auth/login). Se a conta ainda
-// não existir no banco, o app tenta criá-la via /auth/register e entra
-// em seguida — por isso o botão funciona mesmo num banco zerado, desde
-// que o seed (backend/prisma/seed.ts) ou o botão tenham rodado uma vez.
+// O botão "Preencher conta demo" da tela de login só preenche e-mail
+// e senha com estas credenciais; a pessoa toca em "Entrar" depois.
+// A conta demo é criada já com e-mail verificado pelo seed do backend
+// (backend/prisma/seed.ts) — rode `npm run seed` uma vez no backend.
 //
 // ATENÇÃO: estas credenciais são públicas e a conta só tem dados
 // fictícios. Antes de qualquer uso com usuários reais, remova o botão

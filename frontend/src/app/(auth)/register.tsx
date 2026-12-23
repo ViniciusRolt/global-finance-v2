@@ -9,14 +9,16 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
-import { Link } from 'expo-router';
+import { Link, useRouter } from 'expo-router';
 import { useAuth } from '@/context/auth-context';
 import { Cores, Fontes } from '@/constants/cores';
+import { AuthError } from '@/services/auth';
 
 const EMAIL_VALIDO = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 export default function RegisterScreen() {
   const { cadastrar } = useAuth();
+  const router = useRouter();
   const [nome, setNome] = useState('');
   const [email, setEmail] = useState('');
   const [senha, setSenha] = useState('');
@@ -41,8 +43,18 @@ export default function RegisterScreen() {
     setErro('');
     setCarregando(true);
     try {
-      await cadastrar({ nome: nome.trim(), email: email.trim().toLowerCase(), senha });
+      const emailLimpo = email.trim().toLowerCase();
+      await cadastrar({ nome: nome.trim(), email: emailLimpo, senha });
+      // Cadastro pede confirmação: código de 6 dígitos no e-mail.
+      router.push({ pathname: '/confirmar-email', params: { email: emailLimpo } } as never);
     } catch (error: any) {
+      if (error instanceof AuthError && error.code === 'EMAIL_NAO_VERIFICADO') {
+        router.push({
+          pathname: '/confirmar-email',
+          params: { email: email.trim().toLowerCase() },
+        } as never);
+        return;
+      }
       setErro(error.message ?? 'Não foi possível criar a conta');
     } finally {
       setCarregando(false);
@@ -53,7 +65,7 @@ export default function RegisterScreen() {
     <KeyboardAvoidingView style={estilos.container} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <View style={estilos.cartao}>
         <Text style={estilos.titulo}>Criar conta</Text>
-        <Text style={estilos.subtitulo}>Comece a consolidar suas finanças</Text>
+        <Text style={estilos.subtitulo}>Enviamos um código de confirmação para o seu e-mail</Text>
 
         <Text style={estilos.rotulo}>Nome</Text>
         <TextInput
@@ -123,7 +135,7 @@ export default function RegisterScreen() {
           style={[estilos.botao, carregando && estilos.botaoDesativado]}
           onPress={handleCadastro}
           disabled={carregando}>
-          <Text style={estilos.botaoTexto}>{carregando ? 'Criando...' : 'Cadastrar'}</Text>
+          <Text style={estilos.botaoTexto}>{carregando ? 'Criando...' : 'Criar conta'}</Text>
         </TouchableOpacity>
 
         <Link href="/login" style={estilos.link}>

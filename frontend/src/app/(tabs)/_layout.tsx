@@ -39,6 +39,9 @@ export default function TabsLayout() {
           <Tabs.Screen name="conversor" options={{ title: 'Conversor', tabBarIcon: icone('💱') }} />
           <Tabs.Screen name="metas" options={{ title: 'Metas', tabBarIcon: icone('🎯') }} />
           <Tabs.Screen name="ia" options={{ title: 'IA', tabBarIcon: icone('💬') }} />
+          {/* Configurações/Segurança: fora da barra inferior, abre pela
+              engrenagem da Visão geral e pela sidebar na web. */}
+          <Tabs.Screen name="seguranca" options={{ title: 'Segurança', href: null }} />
         </Tabs>
       </View>
     </View>

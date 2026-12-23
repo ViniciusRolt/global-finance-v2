@@ -90,8 +90,15 @@ async function main() {
   // não há cobrança real neste código.
   const usuario = await prisma.user.upsert({
     where: { email: DEMO_EMAIL },
-    update: { nome: 'Usuário Demo', senha: senhaHash, plano: 'plus' },
-    create: { email: DEMO_EMAIL, nome: 'Usuário Demo', senha: senhaHash, plano: 'plus' },
+    // Demo já nasce com e-mail verificado (não recebe código).
+    update: { nome: 'Usuário Demo', senha: senhaHash, plano: 'plus', emailVerificadoEm: new Date() },
+    create: {
+      email: DEMO_EMAIL,
+      nome: 'Usuário Demo',
+      senha: senhaHash,
+      plano: 'plus',
+      emailVerificadoEm: new Date(),
+    },
   });
 
   // Limpa os dados demo anteriores para o seed ser idempotente.

@@ -25,6 +25,8 @@ import { listarMetas, type Meta } from '@/services/goals';
 import { listarTransacoes, type Transacao } from '@/services/transactions';
 import { listarSugestoes, type SugestoesIA } from '@/services/ai';
 import PlusModal from '@/components/plus-modal';
+import authService from '@/services/auth';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useAuth } from '@/context/auth-context';
 import { bandeiraMoeda, Cores, corCategoria, Fontes } from '@/constants/cores';
 import { formatarCentavos, formatarData } from '@/lib/formatar';
@@ -128,6 +130,9 @@ export default function OverviewScreen() {
   const [larguraGrafico, setLarguraGrafico] = useState(440);
   const [sugestoesIA, setSugestoesIA] = useState<SugestoesIA | null>(null);
   const [plusAberto, setPlusAberto] = useState(false);
+  // Sugestão discreta de ativar o autenticador (some se já ativado
+  // ou se a pessoa dispensar).
+  const [mostrarSeguranca, setMostrarSeguranca] = useState(false);
 
   const carregar = useCallback(async () => {
     try {
@@ -141,6 +146,17 @@ export default function OverviewScreen() {
       ]);
       setDados(data);
       setMetas(ms);
+      // Card de segurança: só se o autenticador não estiver ativado
+      // e a sugestão não tiver sido dispensada neste aparelho.
+      try {
+        const [statusSeg, dispensado] = await Promise.all([
+          authService.statusSeguranca(),
+          AsyncStorage.getItem('seguranca-sugestao-dispensada'),
+        ]);
+        setMostrarSeguranca(!statusSeg.totpAtivado && !dispensado);
+      } catch {
+        setMostrarSeguranca(false);
+      }
       setTransacoes(ts);
       setSugestoesIA(sug);
       const moedas = Object.keys(data.saldoTotalPorMoeda ?? {});
@@ -344,6 +360,12 @@ export default function OverviewScreen() {
             <TouchableOpacity style={estilos.botaoVincular} onPress={() => router.push('/contas')}>
               <Text style={estilos.botaoVincularTexto}>+ Vincular conta</Text>
             </TouchableOpacity>
+            <TouchableOpacity
+              style={estilos.avatarTopo}
+              onPress={() => router.push('/seguranca' as never)}
+              accessibilityLabel="Configurações e segurança">
+              <Text style={estilos.avatarTopoLetra}>⚙️</Text>
+            </TouchableOpacity>
             <TouchableOpacity style={estilos.avatarTopo} onPress={sair} accessibilityLabel="Sair">
               <Text style={estilos.avatarTopoLetra}>{(usuario?.nome ?? 'U').charAt(0).toUpperCase()}</Text>
             </TouchableOpacity>
@@ -358,6 +380,29 @@ export default function OverviewScreen() {
       </View>
 
       {erro ? <Text style={estilos.erro}>{erro}</Text> : null}
+
+      {mostrarSeguranca ? (
+        <View style={estilos.cardSeguranca}>
+          <View style={{ flex: 1 }}>
+            <Text style={estilos.cardSegurancaTitulo}>Mais segurança para sua conta</Text>
+            <Text style={estilos.cardSegurancaTexto}>
+              Ative a verificação em duas etapas pelo Google Authenticator e proteja seu login.
+            </Text>
+          </View>
+          <TouchableOpacity
+            style={estilos.botaoSeguranca}
+            onPress={() => router.push('/seguranca' as never)}>
+            <Text style={estilos.botaoSegurancaTexto}>Ativar agora</Text>
+          </TouchableOpacity>
+          <TouchableOpacity
+            onPress={async () => {
+              setMostrarSeguranca(false);
+              await AsyncStorage.setItem('seguranca-sugestao-dispensada', '1');
+            }}>
+            <Text style={estilos.agoraNao}>Agora não</Text>
+          </TouchableOpacity>
+        </View>
+      ) : null}
 
       {/* Linha 1: patrimônio / metas / insights */}
       <View style={[estilos.linhaCards, !largo && estilos.coluna]}>
@@ -646,6 +691,12 @@ const estilos = StyleSheet.create({
   avatarTopoLetra: { color: Cores.texto, fontSize: 16, fontFamily: Fontes.semibold },
   sair: { color: Cores.perigo, fontSize: 13, fontFamily: Fontes.regular },
   erro: { color: Cores.perigo, marginBottom: 12, fontFamily: Fontes.regular },
+  cardSeguranca: { flexDirection: 'row', alignItems: 'center', gap: 14, backgroundColor: Cores.card, borderWidth: 1, borderColor: Cores.borda, borderRadius: 14, padding: 16, marginBottom: 16 },
+  cardSegurancaTitulo: { color: Cores.texto, fontSize: 14, fontFamily: Fontes.semibold },
+  cardSegurancaTexto: { color: Cores.textoSuave, fontSize: 12, fontFamily: Fontes.regular, marginTop: 3, lineHeight: 17 },
+  botaoSeguranca: { backgroundColor: Cores.destaque, borderRadius: 8, paddingHorizontal: 14, paddingVertical: 10 },
+  botaoSegurancaTexto: { color: '#0A0A0F', fontSize: 13, fontFamily: Fontes.bold },
+  agoraNao: { color: Cores.textoSecundario, fontSize: 13, fontFamily: Fontes.regular },
   linhaCards: { flexDirection: 'row', gap: 16, marginBottom: 16, alignItems: 'stretch' },
   coluna: { flexDirection: 'column' },
   card: { backgroundColor: Cores.card, borderRadius: 14, padding: 20 },

@@ -5,6 +5,7 @@ import { PassportModule } from '@nestjs/passport'; // Modulo Passport
 import { ConfigService } from '@nestjs/config';    // Servico de configuracao
 import { AuthController } from './auth.controller';
 import { AuthService } from './auth.service';
+import { MailerService } from './mailer.service';
 import { JwtStrategy } from './jwt.strategy';
 import { PrismaService } from '../prisma.service';
 
@@ -42,6 +43,7 @@ import { PrismaService } from '../prisma.service';
   // providers = os servicos disponiveis
   providers: [
     AuthService,   // Logica de autenticacao
+    MailerService, // Codigo de confirmacao por e-mail (SMTP)
     JwtStrategy,   // Validacao do JWT
     PrismaService, // Banco de dados
   ],
